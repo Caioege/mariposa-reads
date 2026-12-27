@@ -1,0 +1,261 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReadingStatus {
+  WANT_TO_READ
+  READING
+  READ
+  DNF
+}
+
+enum BookFormat {
+  PHYSICAL
+  EBOOK
+  AUDIOBOOK
+}
+
+enum ImportSource {
+  SKOOB
+  GOODREADS
+  STORYGRAPH
+  BOOKMORY
+  KINDLE
+  HARDCOVER
+  GENERIC_CSV
+}
+
+enum ImportStatus {
+  PENDING
+  PREVIEW
+  COMPLETED
+  FAILED
+}
+
+enum ExternalProvider {
+  HARDCOVER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  handle       String   @unique
+  email        String   @unique
+  passwordHash String
+  bio          String?  @db.VarChar(280)
+  avatarUrl    String?
+  yearlyGoal   Int      @default(24)
+  shelfTheme   String   @default("walnut")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  userBooks           UserBook[]
+  shelves             Shelf[]
+  readingSessions     ReadingSession[]
+  readingNotes        ReadingNote[]
+  buddyReadMembers    BuddyReadMember[]
+  importJobs          ImportJob[]
+  externalConnections ExternalConnection[]
+}
+
+model Book {
+  id             String   @id @default(cuid())
+  isbn13         String?  @unique @db.VarChar(13)
+  isbn10         String?  @db.VarChar(10)
+  title          String
+  subtitle       String?
+  author         String
+  additionalInfo String?
+  publisher      String?
+  publishedYear  Int?
+  language       String   @default("pt-BR")
+  pages          Int?
+  synopsis       String?  @db.Text
+  coverUrl       String?
+  genres         Json?
+  spineColor     String   @default("#2D4A53") @db.VarChar(16)
+  spineAccent    String   @default("#F2A93B") @db.VarChar(16)
+  externalSource String?  @db.VarChar(32)
+  externalId     String?  @db.VarChar(128)
+  matchHash      String   @db.VarChar(191)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  userBooks  UserBook[]
+  buddyReads BuddyRead[]
+
+  @@index([matchHash])
+  @@index([title])
+  @@index([author])
+}
+
+model UserBook {
+  id           String        @id @default(cuid())
+  userId       String
+  bookId       String
+  status       ReadingStatus @default(WANT_TO_READ)
+  format       BookFormat    @default(PHYSICAL)
+  currentPage  Int           @default(0)
+  progressPct  Decimal       @default(0) @db.Decimal(5, 2)
+  rating       Decimal?      @db.Decimal(2, 1) // 0.5 a 5.0
+  readCount    Int           @default(0)
+  isFavorite   Boolean       @default(false)
+  favoriteRank Int? // 1..4 (Top 4 estilo Letterboxd)
+  review       String?       @db.Text
+  dnfReason    String?       @db.VarChar(200)
+  moods        Json?
+  spineColor   String?       @db.VarChar(16) // Override pessoal
+  spineAccent  String?       @db.VarChar(16)
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book       Book             @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  sessions   ReadingSession[]
+  notes      ReadingNote[]
+  shelfItems ShelfItem[]
+
+  @@unique([userId, bookId])
+  @@index([userId, status])
+  @@index([userId, isFavorite])
+  @@index([userId, finishedAt])
+}
+
+model ReadingSession {
+  id              String   @id @default(cuid())
+  userId          String
+  userBookId      String
+  startPage       Int
+  endPage         Int
+  durationMinutes Int?
+  note            String?  @db.VarChar(280)
+  readAt          DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userBook UserBook @relation(fields: [userBookId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userBookId])
+}
+
+model ReadingNote {
+  id          String   @id @default(cuid())
+  userId      String
+  userBookId  String
+  content     String   @db.Text
+  page        Int?
+  isQuote     Boolean  @default(false)
+  isPrivate   Boolean  @default(false)
+  spoilerPage Int? // Desbloqueada no Modo Casal quando o parceiro alcança a página
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userBook UserBook @relation(fields: [userBookId], references: [id], onDelete: Cascade)
+
+  @@index([userBookId, page])
+  @@index([userId])
+}
+
+model Shelf {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  slug        String
+  description String?  @db.VarChar(200)
+  isPublic    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items ShelfItem[]
+
+  @@unique([userId, slug])
+  @@index([userId, sortOrder])
+}
+
+model ShelfItem {
+  id         String   @id @default(cuid())
+  shelfId    String
+  userBookId String
+  position   Int      @default(0)
+  addedAt    DateTime @default(now())
+
+  shelf    Shelf    @relation(fields: [shelfId], references: [id], onDelete: Cascade)
+  userBook UserBook @relation(fields: [userBookId], references: [id], onDelete: Cascade)
+
+  @@unique([shelfId, userBookId])
+  @@index([shelfId, position])
+}
+
+model BuddyRead {
+  id         String   @id @default(cuid())
+  bookId     String
+  title      String?
+  inviteCode String   @unique @db.VarChar(16)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  book    Book              @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  members BuddyReadMember[]
+
+  @@index([bookId])
+}
+
+model BuddyReadMember {
+  id          String   @id @default(cuid())
+  buddyReadId String
+  userId      String
+  currentPage Int      @default(0)
+  joinedAt    DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  buddyRead BuddyRead @relation(fields: [buddyReadId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([buddyReadId, userId])
+  @@index([userId])
+}
+
+model ImportJob {
+  id            String       @id @default(cuid())
+  userId        String
+  source        ImportSource
+  status        ImportStatus @default(PENDING)
+  fileName      String?
+  totalRows     Int          @default(0)
+  createdCount  Int          @default(0)
+  updatedCount  Int          @default(0)
+  failedCount   Int          @default(0)
+  errorSummary  Json?
+  createdAt     DateTime     @default(now())
+  completedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model ExternalConnection {
+  id             String           @id @default(cuid())
+  userId         String
+  provider       ExternalProvider
+  encryptedToken String           @db.Text
+  syncEnabled    Boolean          @default(false)
+  lastSyncedAt   DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+}

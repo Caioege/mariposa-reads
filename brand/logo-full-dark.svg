@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 110" fill="none" role="img" aria-label="Mariposa — versão para fundos escuros">
+  <defs>
+    <radialGradient id="lampHaloDark" cx="50%" cy="22%" r="36%">
+      <stop offset="0%" stop-color="#FFCA6B" stop-opacity="0.55" />
+      <stop offset="50%" stop-color="#F2A93B" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#F2A93B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="wingDark" x1="16" y1="30" x2="104" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFCA6B" />
+      <stop offset="50%" stop-color="#F2A93B" />
+      <stop offset="100%" stop-color="#E07157" />
+    </linearGradient>
+    <linearGradient id="lowerDark" x1="60" y1="68" x2="60" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9B7EDE" />
+      <stop offset="100%" stop-color="#6B4FB8" />
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(8, 2) scale(0.88)">
+    <circle cx="60" cy="24" r="34" fill="url(#lampHaloDark)" />
+    <path d="M58 67C47 69 32 76 34 89C35 97 46 99 54 90C57 86 58 76 58 67Z" fill="url(#lowerDark)" opacity="0.95" />
+    <path d="M62 67C73 69 88 76 86 89C85 97 74 99 66 90C63 86 62 76 62 67Z" fill="url(#lowerDark)" opacity="0.95" />
+    <path d="M57 52C48 39 30 33 17 38C13 40 13 46 16 55C20 67 28 74 42 71C49 69.5 54 64 57 58V52Z" fill="url(#wingDark)" />
+    <path d="M63 52C72 39 90 33 103 38C107 40 107 46 104 55C100 67 92 74 78 71C71 69.5 66 64 63 58V52Z" fill="url(#wingDark)" />
+    <path d="M53 51C45 43 32 40 22 43" stroke="#FFF6E5" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round" />
+    <path d="M67 51C75 43 88 40 98 43" stroke="#FFF6E5" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round" />
+    <circle cx="33" cy="52" r="2.2" fill="#FFF7E8" fill-opacity="0.72" />
+    <circle cx="87" cy="52" r="2.2" fill="#FFF7E8" fill-opacity="0.72" />
+    <rect x="57.2" y="45" width="5.6" height="44" rx="2.8" fill="#F5EFE6" />
+    <circle cx="60" cy="43" r="3.6" fill="#F5EFE6" />
+    <path d="M58 41C55 33 50 28 46 26" stroke="#F5EFE6" stroke-width="2" stroke-linecap="round" />
+    <path d="M62 41C65 33 70 28 74 26" stroke="#F5EFE6" stroke-width="2" stroke-linecap="round" />
+    <path d="M60 15C60 15 65.5 21.6 65.5 25.5C65.5 28.5376 63.0376 31 60 31C56.9624 31 54.5 28.5376 54.5 25.5C54.5 21.6 60 15 60 15Z" fill="#FFCA6B" />
+    <circle cx="60" cy="25.5" r="2.2" fill="#FFFDF8" />
+  </g>
+
+  <text x="122" y="62" fill="#F5EFE6" font-family="'Fraunces', Georgia, serif" font-size="52" font-weight="600" letter-spacing="-0.025em">mariposa</text>
+  <text x="125" y="83" fill="#B5AEC2" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="12" font-weight="500" letter-spacing="0.18em">SÓ MAIS UM CAPÍTULO</text>
+</svg>

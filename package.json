@@ -1,0 +1,16 @@
+{
+  "name": "mariposa",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Mariposa — Aplicativo brasileiro de leituras, estante virtual com lombadas 3D e cards compartilháveis.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@mariposa/web",
+    "build": "npm run build --workspace=@mariposa/web",
+    "typecheck": "npm run typecheck --workspace=@mariposa/web",
+    "preview": "npm run preview --workspace=@mariposa/web"
+  }
+}
