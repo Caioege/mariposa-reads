@@ -69,7 +69,10 @@ export interface LibraryRepository {
   updateUser(
     id: string,
     input: Partial<
-      Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme'>
+      Pick<
+        UserProfile,
+        'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme' | 'shelfBookends'
+      >
     > & { avatarUrl?: string | null },
   ): Promise<UserProfile | null>;
   getLibrary(userId?: string): Promise<LibraryResponse>;
@@ -92,12 +95,26 @@ export interface LibraryRepository {
   deleteNote(noteId: string, ownerUserId?: string): Promise<boolean>;
   createShelf(
     userId: string | undefined,
-    input: { name: string; description?: string; isPublic?: boolean; bookIds?: string[] },
+    input: {
+      name: string;
+      description?: string;
+      isPublic?: boolean;
+      bookendTheme?: string;
+      woodTheme?: 'walnut' | 'oak' | 'espresso';
+      bookIds?: string[];
+    },
   ): Promise<CustomShelf>;
   updateShelf(
     userId: string | undefined,
     shelfId: string,
-    input: { name?: string; description?: string | null; isPublic?: boolean; bookIds?: string[] },
+    input: {
+      name?: string;
+      description?: string | null;
+      isPublic?: boolean;
+      bookendTheme?: string;
+      woodTheme?: 'walnut' | 'oak' | 'espresso' | null;
+      bookIds?: string[];
+    },
   ): Promise<CustomShelf | null>;
   reorderShelves(userId: string | undefined, shelfIds: string[]): Promise<CustomShelf[]>;
   deleteShelf(userId: string | undefined, shelfId: string): Promise<boolean>;

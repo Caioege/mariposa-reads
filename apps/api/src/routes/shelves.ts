@@ -8,6 +8,8 @@ const createShelfSchema = z.object({
   name: z.string().min(1).max(60),
   description: z.string().max(180).optional(),
   isPublic: z.boolean().optional(),
+  bookendTheme: z.string().min(1).max(32).optional(),
+  woodTheme: z.enum(['walnut', 'oak', 'espresso']).nullable().optional(),
   bookIds: z.array(z.string()).max(300).optional(),
 });
 
@@ -16,6 +18,8 @@ const updateShelfSchema = z.object({
   name: z.string().min(1).max(60).optional(),
   description: z.string().max(180).nullable().optional(),
   isPublic: z.boolean().optional(),
+  bookendTheme: z.string().min(1).max(32).optional(),
+  woodTheme: z.enum(['walnut', 'oak', 'espresso']).nullable().optional(),
   bookIds: z.array(z.string()).max(300).optional(),
 });
 
@@ -40,6 +44,8 @@ export function registerShelfRoutes(app: FastifyInstance, repo: LibraryRepositor
       name: parsed.data.name.trim(),
       description: parsed.data.description?.trim(),
       isPublic: parsed.data.isPublic,
+      bookendTheme: parsed.data.bookendTheme,
+      woodTheme: parsed.data.woodTheme ?? undefined,
       bookIds: parsed.data.bookIds,
     });
     return reply.status(201).send(shelf);
@@ -67,6 +73,8 @@ export function registerShelfRoutes(app: FastifyInstance, repo: LibraryRepositor
       name: parsed.data.name,
       description: parsed.data.description,
       isPublic: parsed.data.isPublic,
+      bookendTheme: parsed.data.bookendTheme,
+      woodTheme: parsed.data.woodTheme,
       bookIds: parsed.data.bookIds,
     });
     if (!updated) return reply.status(404).send({ error: 'Prateleira não encontrada.' });

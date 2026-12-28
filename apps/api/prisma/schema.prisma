@@ -64,6 +64,7 @@ model User {
   shelfTheme   String   @default("walnut")
   theme        String   @default("dark")
   bookendTheme String   @default("none")
+  shelfBookends Json?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -242,9 +243,11 @@ model Shelf {
   name        String
   slug        String
   description String?  @db.VarChar(200)
-  isPublic    Boolean  @default(true)
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
+  isPublic     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  bookendTheme String   @default("none") @db.VarChar(32)
+  woodTheme    String?  @db.VarChar(24)
+  createdAt    DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)

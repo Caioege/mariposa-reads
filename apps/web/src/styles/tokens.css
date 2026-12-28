@@ -84,19 +84,40 @@
 }
 
 [data-shelf='walnut'] {
-  --bg-shelf-top: #3b2d24;
-  --bg-shelf-edge: #261d17;
-  --shelf-highlight: rgba(255, 224, 185, 0.14);
+  --bg-shelf-top: #4b382c;
+  --bg-shelf-edge: #2c2019;
+  --shelf-highlight: rgba(255, 224, 185, 0.2);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(20, 14, 11, 0.56) 0%, rgba(36, 26, 20, 0.28) 72%, rgba(16, 11, 8, 0.44) 100%);
+  --shelf-bay-border: rgba(255, 218, 178, 0.08);
 }
 
 [data-shelf='oak'] {
-  --bg-shelf-top: #c8a986;
-  --bg-shelf-edge: #a3805b;
-  --shelf-highlight: rgba(255, 248, 232, 0.42);
+  --bg-shelf-top: #d4b48f;
+  --bg-shelf-edge: #a68057;
+  --shelf-highlight: rgba(255, 248, 232, 0.48);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(96, 70, 44, 0.26) 0%, rgba(154, 118, 82, 0.14) 72%, rgba(76, 52, 30, 0.22) 100%);
+  --shelf-bay-border: rgba(214, 180, 140, 0.22);
 }
 
 [data-shelf='espresso'] {
-  --bg-shelf-top: #242029;
-  --bg-shelf-edge: #141118;
-  --shelf-highlight: rgba(245, 239, 230, 0.09);
+  --bg-shelf-top: #2f2836;
+  --bg-shelf-edge: #18141e;
+  --shelf-highlight: rgba(245, 239, 230, 0.12);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(8, 6, 12, 0.62) 0%, rgba(22, 18, 30, 0.34) 72%, rgba(6, 5, 10, 0.5) 100%);
+  --shelf-bay-border: rgba(245, 239, 230, 0.07);
+}
+
+[data-theme='light'] [data-shelf='walnut'] {
+  --shelf-bay-bg: linear-gradient(180deg, rgba(64, 46, 34, 0.16) 0%, rgba(84, 62, 48, 0.07) 72%, rgba(44, 30, 22, 0.14) 100%);
+  --shelf-bay-border: rgba(64, 46, 34, 0.14);
+}
+
+[data-theme='light'] [data-shelf='oak'] {
+  --shelf-bay-bg: linear-gradient(180deg, rgba(162, 124, 84, 0.16) 0%, rgba(204, 174, 138, 0.09) 72%, rgba(140, 104, 68, 0.15) 100%);
+  --shelf-bay-border: rgba(166, 128, 87, 0.22);
+}
+
+[data-theme='light'] [data-shelf='espresso'] {
+  --shelf-bay-bg: linear-gradient(180deg, rgba(32, 26, 40, 0.16) 0%, rgba(44, 36, 54, 0.08) 72%, rgba(20, 16, 26, 0.14) 100%);
+  --shelf-bay-border: rgba(36, 28, 46, 0.15);
 }

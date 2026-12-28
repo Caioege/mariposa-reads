@@ -9,235 +9,356 @@ export interface BookendOption {
 }
 
 export const BOOKEND_OPTIONS: BookendOption[] = [
-  { id: 'none', label: 'Sem aparador', saga: 'Estante clássica', baseColor: '#4A3F52', accentColor: '#B5AEC2' },
-  { id: 'wizard', label: 'Mundo Bruxo', saga: 'Harry Potter', baseColor: '#3B1E2E', accentColor: '#F5C451' },
-  { id: 'dune', label: 'Arrakis', saga: 'Duna', baseColor: '#8B5A2B', accentColor: '#FFD17D' },
-  { id: 'mistborn', label: 'Scadrial', saga: 'Mistborn', baseColor: '#253142', accentColor: '#90B8DC' },
-  { id: 'fourth_wing', label: 'Basgiath', saga: 'Quarta Asa', baseColor: '#1E1A24', accentColor: '#E5B24C' },
-  { id: 'lotr', label: 'Terra-Média', saga: 'Senhor dos Anéis', baseColor: '#26382E', accentColor: '#E8C56E' },
-  { id: 'westeros', label: 'Westeros', saga: 'Gelo e Fogo', baseColor: '#312E38', accentColor: '#E06D53' },
-  { id: 'acotar', label: 'Prythian', saga: 'ACOTAR', baseColor: '#1F2442', accentColor: '#D6E2FF' },
-  { id: 'percy', label: 'Olimpo', saga: 'Percy Jackson', baseColor: '#1C3B4D', accentColor: '#6DD5FA' },
-  { id: 'mariposa', label: 'Abajur', saga: 'Mariposa', baseColor: '#2D213B', accentColor: '#FFCA6B' },
-  { id: 'cat', label: 'Gatinho', saga: 'Aconchego', baseColor: '#3E2F2A', accentColor: '#F2A93B' },
+  { id: 'none', label: 'Nenhum', saga: 'Estante limpa', baseColor: '#4A3F52', accentColor: '#B5AEC2' },
+  { id: 'lotr', label: 'Terra-Média', saga: 'Senhor dos Anéis', baseColor: '#1E2A23', accentColor: '#DFC072' },
+  { id: 'dune', label: 'Arrakis', saga: 'Duna', baseColor: '#4A301D', accentColor: '#E8B872' },
+  { id: 'mariposa', label: 'Abajur', saga: 'Mariposa', baseColor: '#291E35', accentColor: '#F5B84B' },
+  { id: 'wizard', label: 'Mundo Bruxo', saga: 'Harry Potter', baseColor: '#2F1926', accentColor: '#ECC154' },
+  { id: 'mistborn', label: 'Scadrial', saga: 'Mistborn', baseColor: '#1B2533', accentColor: '#9AC0E2' },
+  { id: 'fourth_wing', label: 'Basgiath', saga: 'Quarta Asa', baseColor: '#17141C', accentColor: '#E5B24C' },
+  { id: 'westeros', label: 'Westeros', saga: 'Gelo e Fogo', baseColor: '#25222B', accentColor: '#D8755C' },
+  { id: 'acotar', label: 'Prythian', saga: 'ACOTAR', baseColor: '#181D36', accentColor: '#CFE0FF' },
+  { id: 'percy', label: 'Olimpo', saga: 'Percy Jackson', baseColor: '#173140', accentColor: '#7BD3F6' },
+  { id: 'cat', label: 'Gatinho', saga: 'Aconchego', baseColor: '#2E231F', accentColor: '#F2A93B' },
 ];
 
-function renderBookendArt(theme: string): React.ReactNode {
+export const WOOD_OPTIONS: { id: 'walnut' | 'oak' | 'espresso'; label: string; swatch: string }[] = [
+  { id: 'walnut', label: 'Nogueira', swatch: 'linear-gradient(135deg, #544033, #2B2019)' },
+  { id: 'oak', label: 'Carvalho', swatch: 'linear-gradient(135deg, #D2B48C, #9B7752)' },
+  { id: 'espresso', label: 'Espresso', swatch: 'linear-gradient(135deg, #322C38, #16131B)' },
+];
+
+export function getBookendOption(id?: string): BookendOption {
+  return BOOKEND_OPTIONS.find((b) => b.id === (id || 'none')) ?? BOOKEND_OPTIONS[0];
+}
+
+/**
+ * Geometria unificada de aparador REAL em "L" (viewBox 0 0 58 134):
+ * - Base horizontal metálica (y=127..134) apoiada 100% na tábua, com a aba interna
+ *   (x=42..58) entrando por baixo do primeiro/último livro.
+ * - Parede vertical do L (x=42..48, y=14..134) encostada diretamente na lombada.
+ * - Escultura vazada / alto-relevo soldada na parede vertical E na base horizontal.
+ * O lado direito é espelhado com scaleX(-1), garantindo contato exato nos dois extremos.
+ */
+function LBracketFrame({
+  uid,
+  metalDark,
+  metalMid,
+  accent,
+  plateHeight = 14,
+}: {
+  uid: string;
+  metalDark: string;
+  metalMid: string;
+  accent: string;
+  plateHeight?: number;
+}) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`wall-${uid}`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor={metalMid} />
+          <stop offset="55%" stopColor={metalDark} />
+          <stop offset="100%" stopColor="#09070C" />
+        </linearGradient>
+        <linearGradient id={`foot-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={metalMid} />
+          <stop offset="100%" stopColor={metalDark} />
+        </linearGradient>
+      </defs>
+
+      {/* Sombra de apoio imediata sob o L */}
+      <ellipse cx="28" cy="133.5" rx="26" ry="1.4" fill="rgba(0,0,0,0.45)" />
+
+      {/* Aba interna do L (desliza sob a base do livro) */}
+      <path d="M44 128H57.5V133H44Z" fill={`url(#foot-${uid})`} />
+      <rect x="44" y="128" width="13.5" height="1" fill={accent} opacity="0.45" />
+
+      {/* Cantoneira / reforço estrutural interno no ângulo reto do L */}
+      <path d="M36 128L43 116V128Z" fill={metalDark} />
+      <path d="M38.5 128L42.5 120.5V128Z" fill={accent} opacity="0.32" />
+
+      {/* Base horizontal externa do aparador */}
+      <rect x="2" y="127" width="46" height="6.5" rx="1.4" fill={`url(#foot-${uid})`} />
+      <rect x="3" y="127.6" width="44" height="1.1" rx="0.5" fill={accent} opacity="0.62" />
+
+      {/* Rebates / pinos de latão na base */}
+      <circle cx="8" cy="130.6" r="1.05" fill={accent} opacity="0.72" />
+      <circle cx="38" cy="130.6" r="1.05" fill={accent} opacity="0.72" />
+
+      {/* Parede vertical em L (encosta na lombada do livro) */}
+      <rect
+        x="42"
+        y={plateHeight}
+        width="6"
+        height={133.5 - plateHeight}
+        rx="1.2"
+        fill={`url(#wall-${uid})`}
+      />
+      <rect
+        x="42.4"
+        y={plateHeight + 1}
+        width="1.1"
+        height={126 - plateHeight}
+        fill={accent}
+        opacity="0.55"
+      />
+      {/* Chanfro superior */}
+      <rect x="41.5" y={plateHeight} width="7" height="2" rx="1" fill={accent} opacity="0.7" />
+    </>
+  );
+}
+
+function renderBookendArt(theme: string, uidSuffix = 's'): React.ReactNode {
+  const uid = `${theme}-${uidSuffix}`;
   switch (theme) {
-    case 'wizard':
+    case 'lotr':
       return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Base em degrau + placa de latão */}
-          <rect x="2" y="96" width="32" height="12" rx="2" fill="#2A1622" />
-          <rect x="5" y="99" width="26" height="3" rx="1.5" fill="#F5C451" opacity="0.7" />
-          {/* Grimórios empilhados */}
-          <rect x="6" y="80" width="24" height="16" rx="2" fill="#5A2433" />
-          <rect x="8" y="84" width="20" height="2" rx="1" fill="#F5C451" opacity="0.65" />
-          {/* Coruja estilizada */}
-          <ellipse cx="18" cy="64" rx="10" ry="15" fill="#F3ECE0" />
-          <ellipse cx="18" cy="68" rx="6.5" ry="9.5" fill="#DED4C5" />
-          <circle cx="14.5" cy="56" r="3" fill="#231820" />
-          <circle cx="21.5" cy="56" r="3" fill="#231820" />
-          <circle cx="14.5" cy="56" r="1.3" fill="#F5C451" />
-          <circle cx="21.5" cy="56" r="1.3" fill="#F5C451" />
-          <path d="M16.5 59L18 62L19.5 59Z" fill="#D98A1C" />
-          {/* Orelhinhas */}
-          <path d="M10 52L13 46L16 51Z" fill="#F3ECE0" />
-          <path d="M26 52L23 46L20 51Z" fill="#F3ECE0" />
-          {/* Raio dourado + varinha */}
-          <path d="M19 14L13 28H18L15 41L24 25H18.5L22 14H19Z" fill="#F5C451" />
-          <line x1="29" y1="80" x2="29" y2="28" stroke="#9B6E41" strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="29" cy="27" r="3.2" fill="#FFE6A3" opacity="0.9" />
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#141F19" metalMid="#293E33" accent="#DFC072" plateHeight={14} />
+          {/* Arco élfico fundido preso à parede vertical e à base */}
+          <path
+            d="M6 127V62C6 34 22 22 42 22V127Z"
+            fill="#1B2A22"
+            stroke="#DFC072"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M11 127V64C11 40 24 29 42 29"
+            fill="none"
+            stroke="#DFC072"
+            strokeWidth="0.9"
+            opacity="0.45"
+          />
+          {/* Um Anel engastado no arco */}
+          <circle cx="25" cy="48" r="8" fill="none" stroke="#E9CA76" strokeWidth="2.4" />
+          <circle cx="25" cy="48" r="5.8" fill="none" stroke="#9C7B35" strokeWidth="0.7" />
+          {/* Árvore Branca de Gondor emergindo da base */}
+          <path d="M25 127V72" stroke="#EDE6D8" strokeWidth="2.2" strokeLinecap="round" />
+          <path
+            d="M25 94C19 90 15 84 14 76M25 94C31 90 35 84 36 76M25 84C20 80 18 74 19 67M25 84C30 80 32 74 31 67"
+            stroke="#EDE6D8"
+            strokeWidth="1.3"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <circle cx="14" cy="74" r="1.4" fill="#EDE6D8" />
+          <circle cx="36" cy="74" r="1.4" fill="#EDE6D8" />
+          <circle cx="25" cy="64" r="1.8" fill="#E9CA76" />
+          {/* Placa basal */}
+          <path d="M12 127L16 119H34L38 127Z" fill="#131C17" stroke="#DFC072" strokeWidth="0.9" />
         </svg>
       );
 
     case 'dune':
       return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Luas gêmeas de Arrakis */}
-          <circle cx="22" cy="18" r="10" fill="#FFD17D" opacity="0.9" />
-          <circle cx="10" cy="28" r="4.5" fill="#E8A95E" opacity="0.72" />
-          {/* Arco do verme da areia (Shai-Hulud) */}
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#2C1B10" metalMid="#593A23" accent="#E8B872" plateHeight={18} />
+          {/* Placa solar de Arrakis em bronze */}
+          <path d="M7 127V76C7 44 21 26 42 26V127Z" fill="#3C2516" stroke="#D9A35C" strokeWidth="1.4" />
+          {/* Luas gêmeas gravadas */}
+          <circle cx="25" cy="48" r="10.5" fill="#E8B872" opacity="0.88" />
+          <circle cx="25" cy="48" r="8.2" fill="#C98E44" opacity="0.55" />
+          <circle cx="15" cy="62" r="4" fill="#D49A52" opacity="0.72" />
+          {/* Verme da areia esculpido nascendo da base e apoiado na parede */}
           <path
-            d="M4 96C4 62 12 40 24 38C31 37 33 48 31 59C29 67 25 69 22 63C20 59 19 52 16 54C11 58 10 74 10 96Z"
-            fill="#6E4423"
+            d="M11 127C11 94 19 72 32 68C38 66 42 74 42 84V127Z"
+            fill="#6A4224"
+            stroke="#E8B872"
+            strokeWidth="1"
           />
-          <path d="M22 40C29 39 31 48 29 56" stroke="#FFD17D" strokeWidth="1.4" fill="none" opacity="0.55" />
-          {/* Anéis */}
-          <path d="M6 86H13M6 76H14M8 66H16" stroke="#B67E45" strokeWidth="1.4" opacity="0.7" />
-          {/* Bocarra radial */}
-          <ellipse cx="26" cy="49" rx="4.5" ry="7" fill="#23140A" />
-          <path d="M24 44L26 48L28 44M24 54L26 50L28 54" stroke="#F6E6CE" strokeWidth="1" />
-          {/* Dunas na base */}
-          <path d="M0 98Q12 88 24 94T36 92V108H0Z" fill="#C48544" />
-          <path d="M0 101Q16 95 36 101V108H0Z" fill="#8B5A2B" />
-        </svg>
-      );
-
-    case 'mistborn':
-      return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Névoa prateada */}
-          <ellipse cx="18" cy="36" rx="16" ry="18" fill="#90B8DC" opacity="0.16" />
-          {/* Torres góticas / pináculos de Luthadel */}
-          <path d="M6 96V42L10 22L14 42V96Z" fill="#1C2430" />
-          <path d="M14 96V50L20 14L26 50V96Z" fill="#2D3C50" />
-          <path d="M24 96V58L28 40L32 58V96Z" fill="#18202A" />
-          {/* Janelas iluminadas */}
-          <rect x="19" y="42" width="2" height="6" rx="1" fill="#90B8DC" opacity="0.85" />
-          <rect x="19" y="54" width="2" height="6" rx="1" fill="#90B8DC" opacity="0.65" />
-          <rect x="9" y="48" width="1.8" height="5" rx="0.9" fill="#90B8DC" opacity="0.6" />
-          {/* Glifo alomântico (aço) */}
-          <circle cx="18" cy="74" r="7" fill="none" stroke="#B6D3EE" strokeWidth="1.6" />
-          <path d="M18 65V83M13 70L18 79L23 70" stroke="#B6D3EE" strokeWidth="1.3" fill="none" />
-          {/* Pedestal */}
-          <rect x="2" y="96" width="32" height="12" rx="2" fill="#141B24" />
-          <rect x="5" y="99" width="26" height="2" rx="1" fill="#90B8DC" opacity="0.65" />
-        </svg>
-      );
-
-    case 'fourth_wing':
-      return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Raio dourado ao fundo */}
-          <path d="M22 6L13 24H20L14 42L27 21H19.5L26 6H22Z" fill="#FFD166" opacity="0.85" />
-          {/* Dragão obsidiana com asas abertas */}
-          <path
-            d="M4 34C10 38 15 44 17 53L18 53C20 44 25 38 32 34C30 48 26 57 20 62L22 86L18 96L14 86L16 62C10 57 6 48 4 34Z"
-            fill="#141118"
-            stroke="#E5B24C"
-            strokeWidth="1.2"
-          />
-          {/* Cabeça e chifres */}
-          <path d="M18 42L14 49L18 54L22 49Z" fill="#1E1926" stroke="#E5B24C" strokeWidth="1" />
-          <path d="M15 45L11 38M21 45L25 38" stroke="#E5B24C" strokeWidth="1.4" strokeLinecap="round" />
-          {/* Olhos de fogo dourado */}
-          <circle cx="16.4" cy="49" r="1.2" fill="#FFD166" />
-          <circle cx="19.6" cy="49" r="1.2" fill="#FFD166" />
-          {/* Escamas douradas no peito */}
-          <path d="M16 64H20M15.5 70H20.5M16 76H20" stroke="#E5B24C" strokeWidth="1.2" opacity="0.8" />
-          {/* Base Basgiath */}
-          <rect x="2" y="96" width="32" height="12" rx="2" fill="#0F0C13" />
-          <rect x="4" y="99" width="28" height="2.4" rx="1.2" fill="#E5B24C" opacity="0.8" />
-        </svg>
-      );
-
-    case 'lotr':
-      return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Arco élfico */}
-          <path d="M5 96V48C5 26 11 16 18 12C25 16 31 26 31 48V96Z" fill="#1D2D24" stroke="#E8C56E" strokeWidth="1.4" />
-          {/* O Um Anel acima */}
-          <circle cx="18" cy="28" r="6.5" fill="none" stroke="#FFD670" strokeWidth="2.4" />
-          {/* Árvore Branca de Gondor */}
-          <path d="M18 92V56" stroke="#F4EFE6" strokeWidth="2.2" strokeLinecap="round" />
-          <path
-            d="M18 68C13 65 10 60 9 53M18 68C23 65 26 60 27 53M18 60C14 56 13 50 14 44M18 60C22 56 23 50 22 44"
-            stroke="#F4EFE6"
-            strokeWidth="1.4"
-            fill="none"
-            strokeLinecap="round"
-          />
-          <circle cx="11" cy="51" r="1.4" fill="#F4EFE6" />
-          <circle cx="25" cy="51" r="1.4" fill="#F4EFE6" />
-          <circle cx="18" cy="41" r="1.7" fill="#FFD670" />
-          {/* Base em pedra verde */}
-          <rect x="2" y="96" width="32" height="12" rx="2" fill="#16221C" />
-          <rect x="5" y="99" width="26" height="2.2" rx="1" fill="#E8C56E" opacity="0.7" />
-        </svg>
-      );
-
-    case 'westeros':
-      return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Chama rubi no topo */}
-          <path d="M18 8C18 8 25 18 25 25C25 29.5 21.8 33 18 33C14.2 33 11 29.5 11 25C11 18 18 8 18 8Z" fill="#E06D53" opacity="0.88" />
-          {/* Espada vertical de ferro forjado */}
-          <rect x="16.5" y="24" width="3" height="62" rx="1" fill="#C4C9D4" />
-          <rect x="10" y="42" width="16" height="3.2" rx="1.5" fill="#7D7A8A" />
-          <circle cx="18" cy="24" r="2.6" fill="#E06D53" />
-          {/* Escudo */}
-          <path d="M7 52H29V74C29 86 18 93 18 93C18 93 7 86 7 74V52Z" fill="#2A2733" stroke="#9EA4B0" strokeWidth="1.4" />
-          {/* Silhueta geométrica de lobo */}
-          <path d="M12 60L15 56L18 60L21 56L24 60L23 74L18 82L13 74Z" fill="#D5D9E0" opacity="0.9" />
-          <circle cx="15.5" cy="67" r="1.1" fill="#2A2733" />
-          <circle cx="20.5" cy="67" r="1.1" fill="#2A2733" />
-          <rect x="2" y="96" width="32" height="12" rx="2" fill="#1E1C24" />
-        </svg>
-      );
-
-    case 'acotar':
-      return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Lua crescente prateada */}
-          <path d="M23 14A9 9 0 1 0 26 29A7.2 7.2 0 1 1 23 14Z" fill="#DCE6FF" />
-          {/* As 3 estrelas de Velaris */}
-          <circle cx="18" cy="40" r="1.9" fill="#FFFFFF" />
-          <circle cx="10" cy="48" r="1.5" fill="#D6E2FF" />
-          <circle cx="26" cy="48" r="1.5" fill="#D6E2FF" />
-          {/* Montanha noturna (Ramiel) */}
-          <path d="M2 96L18 48L34 96Z" fill="#1C2342" stroke="#9FB6F0" strokeWidth="1.3" />
-          <path d="M10 96L18 70L26 96Z" fill="#2D3661" opacity="0.9" />
-          <path d="M18 48L24 66L19 63L18 70L14 63L11 67Z" fill="#D6E2FF" opacity="0.4" />
-          <rect x="2" y="96" width="32" height="12" rx="2" fill="#141933" />
-          <rect x="5" y="99" width="26" height="2" rx="1" fill="#D6E2FF" opacity="0.7" />
-        </svg>
-      );
-
-    case 'percy':
-      return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Tridente dourado */}
-          <path d="M18 14V92" stroke="#FFD670" strokeWidth="2.8" strokeLinecap="round" />
-          <path d="M9 22V44C9 50 13 54 18 54C23 54 27 50 27 44V22" stroke="#FFD670" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-          <path d="M9 18L7 25H11Z" fill="#FFD670" />
-          <path d="M18 10L15.5 18H20.5Z" fill="#FFD670" />
-          <path d="M27 18L25 25H29Z" fill="#FFD670" />
-          {/* Ondas do mar */}
-          <path d="M2 74Q9 66 18 74T34 74V96H2Z" fill="#1C6E8C" />
-          <path d="M2 84Q10 78 18 84T34 84V96H2Z" fill="#6DD5FA" opacity="0.55" />
-          <rect x="2" y="96" width="32" height="12" rx="2" fill="#123040" />
+          <path d="M13 114H42M14 103H42M17 92H42M21 81H40" stroke="#C58845" strokeWidth="1.1" opacity="0.6" />
+          <ellipse cx="32" cy="76" rx="4.5" ry="6.2" fill="#1C1008" stroke="#E8B872" strokeWidth="0.9" />
+          <path d="M29.5 72L32 75.5L34.5 72M29.5 80L32 76.5L34.5 80" stroke="#F4E3C8" strokeWidth="0.9" />
+          {/* Dunas fundidas na base */}
+          <path d="M4 127Q18 112 31 120T42 118V127Z" fill="#9E6A38" />
         </svg>
       );
 
     case 'mariposa':
       return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Halo do abajur */}
-          <circle cx="18" cy="24" r="16" fill="#FFCA6B" opacity="0.22" />
-          {/* Mariposa pousada no topo */}
-          <ellipse cx="12" cy="18" rx="6" ry="4" transform="rotate(-18 12 18)" fill="#F2A93B" />
-          <ellipse cx="24" cy="18" rx="6" ry="4" transform="rotate(18 24 18)" fill="#F2A93B" />
-          <ellipse cx="14" cy="24" rx="3.4" ry="4.5" transform="rotate(14 14 24)" fill="#9B7EDE" />
-          <ellipse cx="22" cy="24" rx="3.4" ry="4.5" transform="rotate(-14 22 24)" fill="#9B7EDE" />
-          <rect x="16.8" y="14" width="2.4" height="14" rx="1.2" fill="#F5EFE6" />
-          {/* Abajur clássico */}
-          <path d="M11 40H25L29 60H7L11 40Z" fill="#F2A93B" stroke="#FFE2A1" strokeWidth="1.2" />
-          <ellipse cx="18" cy="60" rx="11" ry="2.2" fill="#FFF3D1" opacity="0.7" />
-          <rect x="16.2" y="62" width="3.6" height="30" rx="1.5" fill="#7D5BA6" />
-          <rect x="9" y="90" width="18" height="6" rx="2" fill="#5A4278" />
-          <rect x="2" y="96" width="32" height="12" rx="2" fill="#231930" />
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#1B1324" metalMid="#352647" accent="#F5B84B" plateHeight={14} />
+          {/* Moldura art nouveau presa ao L */}
+          <path d="M8 127V58C8 36 22 22 42 22V127Z" fill="#21182C" stroke="#D9A348" strokeWidth="1.4" />
+          {/* Brilho quente interno do abajur */}
+          <circle cx="25" cy="54" r="14" fill="#F5B84B" opacity="0.16" />
+          {/* Haste do abajur soldada na base */}
+          <rect x="23" y="74" width="4" height="47" rx="1" fill="#A982D4" />
+          <path d="M15 127L19 119H31L35 127Z" fill="#6F5196" stroke="#F5B84B" strokeWidth="0.9" />
+          {/* Cúpula em latão escovado */}
+          <path d="M17 55H33L38 74H12L17 55Z" fill="#F2A93B" stroke="#FFE09C" strokeWidth="1.2" />
+          <line x1="16" y1="68" x2="34" y2="68" stroke="#FFF2CC" strokeWidth="1" opacity="0.55" />
+          {/* Mariposa repousando sobre a haste/cúpula */}
+          <ellipse cx="19" cy="40" rx="6.2" ry="3.8" transform="rotate(-22 19 40)" fill="#F2A93B" />
+          <ellipse cx="31" cy="40" rx="6.2" ry="3.8" transform="rotate(22 31 40)" fill="#F2A93B" />
+          <ellipse cx="21" cy="46" rx="3.4" ry="4.4" transform="rotate(14 21 46)" fill="#9B7EDE" />
+          <ellipse cx="29" cy="46" rx="3.4" ry="4.4" transform="rotate(-14 29 46)" fill="#9B7EDE" />
+          <rect x="23.9" y="36" width="2.2" height="14" rx="1.1" fill="#F5EFE6" />
+        </svg>
+      );
+
+    case 'wizard':
+      return (
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#21101A" metalMid="#3E2031" accent="#ECC154" plateHeight={14} />
+          {/* Arco gótico */}
+          <path d="M7 127V56C7 32 23 20 42 20V127Z" fill="#2A1522" stroke="#ECC154" strokeWidth="1.5" />
+          {/* Pilha de grimórios na base */}
+          <rect x="11" y="114" width="29" height="13" rx="1.5" fill="#5A2334" stroke="#ECC154" strokeWidth="0.9" />
+          <rect x="13" y="119" width="25" height="2" rx="1" fill="#ECC154" opacity="0.65" />
+          <rect x="14" y="102" width="26" height="12" rx="1.5" fill="#3B2B4B" stroke="#ECC154" strokeWidth="0.8" />
+          {/* Coruja pousada nos livros */}
+          <ellipse cx="25" cy="86" rx="10" ry="16" fill="#ECE4D6" />
+          <ellipse cx="25" cy="91" rx="6.2" ry="9" fill="#D5CBB9" />
+          <circle cx="21.5" cy="77" r="2.8" fill="#20141B" />
+          <circle cx="28.5" cy="77" r="2.8" fill="#20141B" />
+          <circle cx="21.5" cy="77" r="1.2" fill="#ECC154" />
+          <circle cx="28.5" cy="77" r="1.2" fill="#ECC154" />
+          <path d="M23.5 80L25 83L26.5 80Z" fill="#D28922" />
+          <path d="M17.5 72L20 66L23 71Z" fill="#ECE4D6" />
+          <path d="M32.5 72L30 66L27 71Z" fill="#ECE4D6" />
+          {/* Raio em latão e varinha presa à parede */}
+          <path d="M26 32L20 46H25L22 60L31 43H25.5L29 32H26Z" fill="#ECC154" />
+          <line x1="38" y1="102" x2="38" y2="34" stroke="#9B6E41" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="38" cy="33" r="2.6" fill="#FFE6A3" />
+        </svg>
+      );
+
+    case 'mistborn':
+      return (
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#111822" metalMid="#263448" accent="#9AC0E2" plateHeight={14} />
+          {/* Pináculos de Luthadel erguidos da base */}
+          <path d="M7 127V62L13 38L19 62V127Z" fill="#1B2533" stroke="#7FA7CC" strokeWidth="1" />
+          <path d="M17 127V58L26 20L35 58V127Z" fill="#253447" stroke="#9AC0E2" strokeWidth="1.2" />
+          <path d="M31 127V66L38 42L42 66V127Z" fill="#161E2B" />
+          {/* Janelas acesas */}
+          <rect x="25" y="54" width="2.2" height="7" rx="1" fill="#A6CEF0" opacity="0.85" />
+          <rect x="25" y="67" width="2.2" height="7" rx="1" fill="#A6CEF0" opacity="0.65" />
+          <rect x="12" y="66" width="1.8" height="6" rx="0.9" fill="#A6CEF0" opacity="0.6" />
+          {/* Glifo alomântico de aço */}
+          <circle cx="26" cy="96" r="8.5" fill="#121A26" stroke="#A6CEF0" strokeWidth="1.5" />
+          <path d="M26 85.5V106.5M20 92L26 102L32 92" stroke="#A6CEF0" strokeWidth="1.3" fill="none" />
+          {/* Nervura basal */}
+          <rect x="5" y="121" width="37" height="6" fill="#131B26" />
+        </svg>
+      );
+
+    case 'fourth_wing':
+      return (
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#0F0C13" metalMid="#26202E" accent="#E5B24C" plateHeight={14} />
+          {/* Placa obsidiana de Basgiath */}
+          <path d="M7 127V48L24 22L42 36V127Z" fill="#17141E" stroke="#E5B24C" strokeWidth="1.4" />
+          {/* Raio dourado */}
+          <path d="M24 30L16 50H22.5L17.5 68L31 46H23.5L29 30H24Z" fill="#F4C55B" opacity="0.85" />
+          {/* Dragão obsidiana apoiado na base */}
+          <path
+            d="M11 66C16 70 21 75 24 83H26C29 75 34 70 39 66C37 82 32 91 27 97L30 127H20L23 97C18 91 13 82 11 66Z"
+            fill="#120F17"
+            stroke="#E5B24C"
+            strokeWidth="1.2"
+          />
+          <path d="M25 71L20.5 78L25 83L29.5 78Z" fill="#1F1A28" stroke="#E5B24C" strokeWidth="1" />
+          <path d="M21 73L16 66M29 73L34 66" stroke="#E5B24C" strokeWidth="1.2" strokeLinecap="round" />
+          <circle cx="23.2" cy="78" r="1.2" fill="#FFD166" />
+          <circle cx="26.8" cy="78" r="1.2" fill="#FFD166" />
+          <path d="M23 101H27M22 108H28M21.5 115H28.5" stroke="#E5B24C" strokeWidth="1.1" opacity="0.75" />
+        </svg>
+      );
+
+    case 'westeros':
+      return (
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#1B1920" metalMid="#35313E" accent="#D8755C" plateHeight={14} />
+          {/* Escudo brasão forjado */}
+          <path
+            d="M8 127V44L25 22L42 44V127Z"
+            fill="#24212B"
+            stroke="#9FA5B2"
+            strokeWidth="1.5"
+          />
+          {/* Espada vertical */}
+          <rect x="23.2" y="34" width="3.6" height="86" rx="1" fill="#C4C9D4" />
+          <rect x="15" y="56" width="20" height="3.6" rx="1.5" fill="#7D7A8A" />
+          <circle cx="25" cy="33" r="3" fill="#D8755C" />
+          {/* Lobo heráldico */}
+          <path
+            d="M12 72H38V96C38 110 25 119 25 119C25 119 12 110 12 96V72Z"
+            fill="#1D1A23"
+            stroke="#D8755C"
+            strokeWidth="1.2"
+          />
+          <path d="M17 82L21 77L25 82L29 77L33 82L31 99L25 108L19 99Z" fill="#D7DBE2" />
+          <circle cx="22" cy="91" r="1.2" fill="#1D1A23" />
+          <circle cx="28" cy="91" r="1.2" fill="#1D1A23" />
+        </svg>
+      );
+
+    case 'acotar':
+      return (
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#11162B" metalMid="#26305A" accent="#CFE0FF" plateHeight={14} />
+          {/* Arco da Corte Noturna */}
+          <path d="M7 127V62C7 34 22 20 42 20V127Z" fill="#171E3A" stroke="#A7BCEF" strokeWidth="1.4" />
+          {/* Lua crescente e 3 estrelas */}
+          <path d="M29 34A9 9 0 1 0 32 49A7.2 7.2 0 1 1 29 34Z" fill="#DCE6FF" />
+          <circle cx="25" cy="61" r="1.8" fill="#FFFFFF" />
+          <circle cx="16" cy="69" r="1.4" fill="#CFE0FF" />
+          <circle cx="34" cy="69" r="1.4" fill="#CFE0FF" />
+          {/* Montanha Ramiel apoiada na base */}
+          <path d="M7 127L25 74L42 127Z" fill="#232D54" stroke="#A7BCEF" strokeWidth="1.1" />
+          <path d="M15 127L25 97L35 127Z" fill="#324073" />
+          <path d="M25 74L30 90L25 87L20 90Z" fill="#E3ECFF" opacity="0.45" />
+        </svg>
+      );
+
+    case 'percy':
+      return (
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#102530" metalMid="#21495E" accent="#7BD3F6" plateHeight={14} />
+          {/* Moldura oceânica */}
+          <path d="M7 127V62C7 35 23 22 42 22V127Z" fill="#153242" stroke="#7BD3F6" strokeWidth="1.4" />
+          {/* Tridente de bronze celestial */}
+          <path d="M25 30V120" stroke="#E9C268" strokeWidth="2.8" strokeLinecap="round" />
+          <path
+            d="M15 44V64C15 71 19 75 25 75C31 75 35 71 35 64V44"
+            stroke="#E9C268"
+            strokeWidth="2.4"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <path d="M15 39L12.5 47H17.5Z" fill="#E9C268" />
+          <path d="M25 26L22 35H28Z" fill="#E9C268" />
+          <path d="M35 39L32.5 47H37.5Z" fill="#E9C268" />
+          {/* Ondas na base */}
+          <path d="M7 100Q16 92 25 100T42 100V127H7Z" fill="#1D6F8F" />
+          <path d="M7 112Q16 105 25 112T42 112V127H7Z" fill="#7BD3F6" opacity="0.52" />
         </svg>
       );
 
     case 'cat':
       return (
-        <svg viewBox="0 0 36 108" className="bookend-svg" aria-hidden="true">
-          {/* Gatinho aconchegado sobre livro */}
-          <path d="M11 44L13 30L17 38H21L25 30L27 44Z" fill="#241C1A" />
-          <ellipse cx="19" cy="54" rx="10" ry="13" fill="#241C1A" />
-          <ellipse cx="19" cy="75" rx="12" ry="14" fill="#2B221F" />
-          <circle cx="15" cy="50" r="2.2" fill="#F2A93B" />
-          <circle cx="23" cy="50" r="2.2" fill="#F2A93B" />
-          <circle cx="15" cy="50" r="1" fill="#181210" />
-          <circle cx="23" cy="50" r="1" fill="#181210" />
-          {/* Rabo enrolado */}
-          <path d="M29 82C34 80 34 68 28 65" stroke="#241C1A" strokeWidth="4.2" fill="none" strokeLinecap="round" />
-          {/* Coleira dourada */}
-          <path d="M12 62Q19 66 26 62" stroke="#F2A93B" strokeWidth="2" fill="none" />
-          {/* Livro base */}
-          <rect x="3" y="88" width="30" height="8" rx="1.5" fill="#7D4E38" />
-          <rect x="2" y="96" width="32" height="12" rx="2" fill="#2A1F1B" />
+        <svg viewBox="0 0 58 134" className="bookend-svg" aria-hidden="true">
+          <LBracketFrame uid={uid} metalDark="#1F1714" metalMid="#3D2E28" accent="#F2A93B" plateHeight={18} />
+          {/* Almofada / livro base apoiado na base do L */}
+          <rect x="8" y="114" width="34" height="13" rx="2" fill="#6F4432" stroke="#D9A358" strokeWidth="0.9" />
+          <line x1="12" y1="120.5" x2="38" y2="120.5" stroke="#F2A93B" strokeWidth="1.2" opacity="0.6" />
+          {/* Gatinho encostado confortavelmente na parede do L */}
+          <path d="M18 66L20 51L25 59H30L35 51L37 66Z" fill="#231C1A" stroke="#F2A93B" strokeWidth="0.9" />
+          <ellipse cx="27.5" cy="76" rx="11" ry="12.5" fill="#231C1A" stroke="#463732" strokeWidth="0.8" />
+          <ellipse cx="29" cy="100" rx="12.5" ry="15" fill="#2A211E" stroke="#463732" strokeWidth="0.8" />
+          {/* Olhos de âmbar */}
+          <circle cx="23.5" cy="73" r="2.2" fill="#F2A93B" />
+          <circle cx="31.5" cy="73" r="2.2" fill="#F2A93B" />
+          <circle cx="23.5" cy="73" r="0.9" fill="#171210" />
+          <circle cx="31.5" cy="73" r="0.9" fill="#171210" />
+          {/* Coleira com pingente */}
+          <path d="M19 86Q27.5 91 36 86" stroke="#F2A93B" strokeWidth="2.1" fill="none" />
+          <circle cx="27.5" cy="91" r="2" fill="#FFCA6B" />
+          {/* Rabo enrolando na base */}
+          <path d="M18 111C9 111 8 98 14 94" stroke="#231C1A" strokeWidth="4.4" fill="none" strokeLinecap="round" />
         </svg>
       );
 
@@ -249,18 +370,19 @@ function renderBookendArt(theme: string): React.ReactNode {
 interface ShelfBookendProps {
   theme: string;
   side: 'left' | 'right';
+  shelfKey?: string;
 }
 
-export const ShelfBookend: React.FC<ShelfBookendProps> = ({ theme, side }) => {
+export const ShelfBookend: React.FC<ShelfBookendProps> = ({ theme, side, shelfKey = 's' }) => {
   if (!theme || theme === 'none') return null;
-  const art = renderBookendArt(theme);
+  const art = renderBookendArt(theme, `${shelfKey}-${side}`);
   if (!art) return null;
 
   return (
     <div
       className={`shelf-bookend ${side === 'right' ? 'right' : 'left'}`}
       aria-hidden="true"
-      title={BOOKEND_OPTIONS.find((b) => b.id === theme)?.saga}
+      title={`Aparador: ${getBookendOption(theme).saga}`}
     >
       {art}
     </div>
@@ -272,12 +394,12 @@ interface BookendPreviewProps {
 }
 
 export const BookendPreview: React.FC<BookendPreviewProps> = ({ theme }) => {
-  if (theme === 'none') {
+  if (!theme || theme === 'none') {
     return (
       <span className="bookend-preview-empty" aria-hidden="true">
         —
       </span>
     );
   }
-  return <span className="bookend-preview-wrap">{renderBookendArt(theme)}</span>;
+  return <span className="bookend-preview-wrap">{renderBookendArt(theme, `pv-${theme}`)}</span>;
 };

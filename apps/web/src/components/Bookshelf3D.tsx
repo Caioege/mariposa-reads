@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { computeSpineMetrics } from '@mariposa/design-tokens';
 import type { UserBook } from '@mariposa/shared';
 import { getCoverProxyUrl } from '../lib/api';
@@ -11,6 +11,8 @@ interface Bookshelf3DProps {
   viewMode: 'spines' | 'covers';
   singleRow?: boolean;
   bookendTheme?: string;
+  woodTheme?: 'walnut' | 'oak' | 'espresso';
+  compact?: boolean;
   onSelectBook: (item: UserBook) => void;
 }
 
@@ -32,22 +34,39 @@ export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
   viewMode,
   singleRow = false,
   bookendTheme = 'none',
+  woodTheme,
+  compact = false,
   onSelectBook,
 }) => {
+  const uid = useId().replace(/:/g, '');
   const [failedUrls, setFailedUrls] = useState<Record<string, true>>({});
 
   if (books.length === 0) {
     return (
       <div
-        className="surface-card"
-        style={{ textAlign: 'center', padding: '32px 18px', marginTop: 12 }}
+        className="shelf-bay shelf-bay-empty"
+        data-shelf={woodTheme || undefined}
       >
-        <p className="serif" style={{ margin: 0, fontSize: 18 }}>
-          Sua estante ainda está silenciosa.
-        </p>
-        <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
-          Escolha outra prateleira ou busque novos livros na aba Explorar.
-        </p>
+        <div className="shelf-empty-inner">
+          {bookendTheme && bookendTheme !== 'none' ? (
+            <div className="shelf-books-row with-bookends" style={{ minHeight: compact ? 128 : 156, justifyContent: 'center' }}>
+              <ShelfBookend theme={bookendTheme} side="left" shelfKey={`${uid}-empty`} />
+              <span className="shelf-empty-label">Prateleira vazia</span>
+              <ShelfBookend theme={bookendTheme} side="right" shelfKey={`${uid}-empty`} />
+            </div>
+          ) : (
+            <div className="shelf-empty-text">
+              <p className="serif" style={{ margin: 0, fontSize: compact ? 14 : 16 }}>
+                Sua prateleira ainda está silenciosa.
+              </p>
+              <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
+                {compact ? 'Escolha livros abaixo para ver a prévia.' : 'Adicione livros ou escolha outra prateleira.'}
+              </p>
+            </div>
+          )}
+        </div>
+        <div className="shelf-plank-top" />
+        <div className="shelf-plank-front" />
       </div>
     );
   }
@@ -96,114 +115,133 @@ export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
   const shelves = singleRow ? [books] : chunkBooks(books, hasBookend ? 6 : 7);
 
   return (
-    <div className="shelf-stack">
+    <div className={`shelf-stack ${compact ? 'compact' : ''}`}>
       {shelves.map((rowBooks, shelfIndex) => (
-        <div key={shelfIndex} className="shelf-unit">
-          <div className={`shelf-books-row ${hasBookend ? 'with-bookends' : ''}`}>
-            {hasBookend && <ShelfBookend theme={bookendTheme} side="left" />}
-            {rowBooks.map((item, idx) => {
-              const metrics = computeSpineMetrics(item.book.pages, item.book.id);
-              const rawProxied = getCoverProxyUrl(item.book.coverUrl);
-              const proxiedCover = rawProxied && !failedUrls[rawProxied] ? rawProxied : undefined;
-              const isLastOnPartialShelf =
-                !hasBookend &&
-                shelfIndex === shelves.length - 1 &&
-                idx === rowBooks.length - 1 &&
-                rowBooks.length <= 6 &&
-                rowBooks.length >= 2;
+        <div
+          key={shelfIndex}
+          className={`shelf-unit shelf-bay ${compact ? 'compact' : ''}`}
+          data-shelf={woodTheme || undefined}
+        >
+          <div className={`shelf-books-row ${hasBookend ? 'with-bookends' : ''} ${compact ? 'compact' : ''}`}>
+            {hasBookend && (
+              <ShelfBookend theme={bookendTheme} side="left" shelfKey={`${uid}-${shelfIndex}`} />
+            )}
+            <div className="shelf-books-cluster">
+              {rowBooks.map((item, idx) => {
+                const metrics = computeSpineMetrics(item.book.pages, item.book.id);
+                const rawProxied = getCoverProxyUrl(item.book.coverUrl);
+                const proxiedCover = rawProxied && !failedUrls[rawProxied] ? rawProxied : undefined;
+                const spineHeight = compact
+                  ? Math.round(metrics.height * 0.72)
+                  : metrics.height;
+                const spineWidth = Math.max(
+                  compact ? Math.round(metrics.width * 0.85) : metrics.width,
+                  proxiedCover ? (compact ? 28 : 34) : compact ? 24 : metrics.width,
+                );
+                const isLastOnPartialShelf =
+                  !hasBookend &&
+                  !compact &&
+                  shelfIndex === shelves.length - 1 &&
+                  idx === rowBooks.length - 1 &&
+                  rowBooks.length <= 5 &&
+                  rowBooks.length >= 2;
 
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`book-spine ${isLastOnPartialShelf ? 'tilted' : ''} ${
-                    proxiedCover ? 'has-real-cover' : ''
-                  }`}
-                  onClick={() => onSelectBook(item)}
-                  aria-label={`${item.book.title}, de ${item.book.author}`}
-                  title={`${item.book.title} • ${item.book.pages} pág.`}
-                  style={{
-                    width: Math.max(metrics.width, proxiedCover ? 34 : metrics.width),
-                    height: metrics.height,
-                    background: `linear-gradient(90deg, ${item.book.coverSecondary} 0%, ${item.book.spineColor} 28%, ${item.book.spineColor} 78%, ${item.book.coverSecondary} 100%)`,
-                    color: proxiedCover ? '#FAF5EE' : item.book.spineTextColor,
-                  }}
-                >
-                  {/* Arte real da capa refletida na lombada */}
-                  {proxiedCover && (
-                    <>
-                      <span
-                        className="spine-cover-bg"
-                        style={{ backgroundImage: `url("${proxiedCover}")` }}
-                      />
-                      <span className="spine-cover-scrim" />
-                    </>
-                  )}
-
-                  {item.isFavorite && <span className="spine-ribbon" />}
-                  {item.status === 'reading' && !item.isFavorite && (
-                    <span className="spine-reading-dot" />
-                  )}
-
-                  <span
-                    className="spine-band"
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`book-spine ${isLastOnPartialShelf ? 'tilted' : ''} ${
+                      proxiedCover ? 'has-real-cover' : ''
+                    }`}
+                    onClick={() => onSelectBook(item)}
+                    aria-label={`${item.book.title}, de ${item.book.author}`}
+                    title={`${item.book.title} • ${item.book.pages} pág.`}
                     style={{
-                      position: 'relative',
-                      zIndex: 2,
-                      background: item.book.spineAccent,
-                      opacity: metrics.bandPattern === 'minimal' ? 0.35 : 0.78,
-                    }}
-                  />
-
-                  <span
-                    className="spine-title"
-                    style={{
-                      position: 'relative',
-                      zIndex: 2,
-                      fontSize: metrics.width >= 42 ? 12 : 10.5,
-                      textShadow: proxiedCover ? '0 1px 4px rgba(0,0,0,0.92)' : undefined,
+                      width: spineWidth,
+                      height: spineHeight,
+                      background: `linear-gradient(90deg, ${item.book.coverSecondary} 0%, ${item.book.spineColor} 28%, ${item.book.spineColor} 78%, ${item.book.coverSecondary} 100%)`,
+                      color: proxiedCover ? '#FAF5EE' : item.book.spineTextColor,
                     }}
                   >
-                    {item.book.title}
-                  </span>
+                    {proxiedCover && (
+                      <>
+                        <span
+                          className="spine-cover-bg"
+                          style={{ backgroundImage: `url("${proxiedCover}")` }}
+                        />
+                        <span className="spine-cover-scrim" />
+                      </>
+                    )}
 
-                  {/* Miniatura da capa real embutida na base da lombada */}
-                  {proxiedCover ? (
-                    <span className="spine-mini-cover">
-                      <img
-                        src={proxiedCover}
-                        alt=""
-                        loading="lazy"
-                        onError={() =>
-                          setFailedUrls((prev) =>
-                            prev[proxiedCover] ? prev : { ...prev, [proxiedCover]: true },
-                          )
-                        }
-                      />
-                    </span>
-                  ) : (
+                    {item.isFavorite && <span className="spine-ribbon" />}
+                    {item.status === 'reading' && !item.isFavorite && (
+                      <span className="spine-reading-dot" />
+                    )}
+
                     <span
-                      className="spine-author"
-                      style={{ position: 'relative', zIndex: 2, color: item.book.spineAccent }}
-                    >
-                      {shortAuthor(item.book.author)}
-                    </span>
-                  )}
+                      className="spine-band"
+                      style={{
+                        position: 'relative',
+                        zIndex: 2,
+                        background: item.book.spineAccent,
+                        opacity: metrics.bandPattern === 'minimal' ? 0.35 : 0.78,
+                      }}
+                    />
 
-                  <span
-                    className="spine-band"
-                    style={{
-                      position: 'relative',
-                      zIndex: 2,
-                      background: item.book.spineAccent,
-                      opacity: metrics.bandPattern === 'framed' ? 0.85 : 0.45,
-                      marginTop: 3,
-                    }}
-                  />
-                </button>
-              );
-            })}
-            {hasBookend && <ShelfBookend theme={bookendTheme} side="right" />}
+                    <span
+                      className="spine-title"
+                      style={{
+                        position: 'relative',
+                        zIndex: 2,
+                        fontSize: compact ? 9.5 : spineWidth >= 42 ? 12 : 10.5,
+                        textShadow: proxiedCover ? '0 1px 4px rgba(0,0,0,0.92)' : undefined,
+                      }}
+                    >
+                      {item.book.title}
+                    </span>
+
+                    {proxiedCover ? (
+                      <span
+                        className="spine-mini-cover"
+                        style={compact ? { width: 18, height: 26 } : undefined}
+                      >
+                        <img
+                          src={proxiedCover}
+                          alt=""
+                          loading="lazy"
+                          onError={() =>
+                            setFailedUrls((prev) =>
+                              prev[proxiedCover] ? prev : { ...prev, [proxiedCover]: true },
+                            )
+                          }
+                        />
+                      </span>
+                    ) : (
+                      <span
+                        className="spine-author"
+                        style={{ position: 'relative', zIndex: 2, color: item.book.spineAccent }}
+                      >
+                        {shortAuthor(item.book.author)}
+                      </span>
+                    )}
+
+                    <span
+                      className="spine-band"
+                      style={{
+                        position: 'relative',
+                        zIndex: 2,
+                        background: item.book.spineAccent,
+                        opacity: metrics.bandPattern === 'framed' ? 0.85 : 0.45,
+                        marginTop: 2,
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            {hasBookend && (
+              <ShelfBookend theme={bookendTheme} side="right" shelfKey={`${uid}-${shelfIndex}`} />
+            )}
           </div>
           <div className="shelf-plank-top" />
           <div className="shelf-plank-front" />

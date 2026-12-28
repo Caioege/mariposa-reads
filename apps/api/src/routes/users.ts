@@ -14,6 +14,7 @@ const updateUserSchema = z.object({
   shelfTheme: z.enum(['walnut', 'oak', 'espresso']).optional(),
   theme: z.enum(['dark', 'light']).optional(),
   bookendTheme: z.string().min(1).max(40).optional(),
+  shelfBookends: z.record(z.string(), z.string().min(1).max(32)).optional(),
 });
 
 const avatarSchema = z.object({

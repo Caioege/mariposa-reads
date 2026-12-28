@@ -302,6 +302,8 @@ export const App: React.FC = () => {
     name: string;
     description?: string;
     isPublic: boolean;
+    bookendTheme?: string;
+    woodTheme?: 'walnut' | 'oak' | 'espresso' | null;
     bookIds: string[];
   }) => {
     try {
@@ -310,6 +312,8 @@ export const App: React.FC = () => {
           name: payload.name,
           description: payload.description ?? null,
           isPublic: payload.isPublic,
+          bookendTheme: payload.bookendTheme,
+          woodTheme: payload.woodTheme,
           bookIds: payload.bookIds,
         });
         setToast(`Prateleira “${payload.name}” atualizada!`);
@@ -318,6 +322,8 @@ export const App: React.FC = () => {
           name: payload.name,
           description: payload.description,
           isPublic: payload.isPublic,
+          bookendTheme: payload.bookendTheme,
+          woodTheme: payload.woodTheme ?? undefined,
           bookIds: payload.bookIds,
         });
         setToast(`Prateleira “${payload.name}” criada!`);
@@ -325,6 +331,46 @@ export const App: React.FC = () => {
       await refreshLibrary();
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Erro ao salvar prateleira.');
+    }
+  };
+
+  const handleUpdateShelfStyle = async (
+    shelfId: string,
+    patch: { bookendTheme?: string; woodTheme?: 'walnut' | 'oak' | 'espresso' | null },
+  ) => {
+    setShelves((prev) =>
+      prev.map((s) =>
+        s.id === shelfId
+          ? {
+              ...s,
+              ...(patch.bookendTheme !== undefined ? { bookendTheme: patch.bookendTheme } : {}),
+              ...(patch.woodTheme !== undefined ? { woodTheme: patch.woodTheme ?? undefined } : {}),
+            }
+          : s,
+      ),
+    );
+    try {
+      await updateShelf(shelfId, patch);
+      setToast('Estilo da prateleira salvo!');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao atualizar estilo.');
+      await refreshLibrary();
+    }
+  };
+
+  const handleUpdatePredefinedBookend = async (shelfKey: string, bookendTheme: string) => {
+    if (!currentUser) return;
+    const nextMap = { ...(currentUser.shelfBookends ?? {}), [shelfKey]: bookendTheme };
+    setCurrentUser((prev) => (prev ? { ...prev, shelfBookends: nextMap } : prev));
+    try {
+      const updated = await updateUserProfile(currentUser.id, {
+        shelfBookends: { [shelfKey]: bookendTheme },
+      });
+      setCurrentUser(updated);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      setToast(bookendTheme === 'none' ? 'Aparador removido.' : 'Aparador aplicado nesta estante!');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao salvar aparador.');
     }
   };
 
@@ -575,7 +621,9 @@ export const App: React.FC = () => {
                     setShelfEditorOpen(true);
                   }}
                   onReorderShelves={handleReorderShelves}
-                  onUpdateBookendTheme={handleUpdateBookendTheme}
+                  onUpdateShelfStyle={handleUpdateShelfStyle}
+                  onUpdatePredefinedBookend={handleUpdatePredefinedBookend}
+                  onUpdateShelfTheme={handleUpdateShelfTheme}
                   onSearchAuthor={(author) => {
                     setExploreInitialQuery(author);
                     setActiveTab('explore');

@@ -116,6 +116,20 @@ function toPrismaImportSource(source: ImportSource): PrismaImportSource {
   return map[source];
 }
 
+function parseShelfBookends(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string' && v.trim()) out[k] = v.trim();
+  }
+  return out;
+}
+
+function parseWoodTheme(raw?: string | null): 'walnut' | 'oak' | 'espresso' | undefined {
+  if (raw === 'walnut' || raw === 'oak' || raw === 'espresso') return raw;
+  return undefined;
+}
+
 function mapPrismaUser(user: {
   id: string;
   name: string;
@@ -127,6 +141,7 @@ function mapPrismaUser(user: {
   shelfTheme: string;
   theme?: string;
   bookendTheme?: string;
+  shelfBookends?: unknown;
 }): UserProfile {
   return {
     id: user.id,
@@ -141,6 +156,7 @@ function mapPrismaUser(user: {
     shelfTheme: user.shelfTheme,
     theme: user.theme === 'light' ? 'light' : 'dark',
     bookendTheme: user.bookendTheme ?? 'none',
+    shelfBookends: parseShelfBookends(user.shelfBookends),
     streakDays: 19,
   };
 }
@@ -490,11 +506,18 @@ export class PrismaLibraryRepository implements LibraryRepository {
   async updateUser(
     id: string,
     input: Partial<
-      Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme'>
+      Pick<
+        UserProfile,
+        'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme' | 'shelfBookends'
+      >
     > & { avatarUrl?: string | null },
   ): Promise<UserProfile | null> {
     const existing = await this.prisma.user.findUnique({ where: { id } });
     if (!existing) return null;
+    const mergedBookends =
+      input.shelfBookends !== undefined
+        ? { ...parseShelfBookends(existing.shelfBookends), ...input.shelfBookends }
+        : undefined;
     const updated = await this.prisma.user.update({
       where: { id },
       data: {
@@ -504,6 +527,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
         shelfTheme: input.shelfTheme,
         theme: input.theme,
         bookendTheme: input.bookendTheme,
+        ...(mergedBookends !== undefined ? { shelfBookends: mergedBookends } : {}),
         ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
       },
     });
@@ -543,6 +567,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
       description: s.description ?? undefined,
       isPublic: s.isPublic,
       sortOrder: s.sortOrder,
+      bookendTheme: s.bookendTheme ?? 'none',
+      woodTheme: parseWoodTheme(s.woodTheme),
       bookIds: s.items.map((it) => it.userBookId),
     }));
 
@@ -1073,7 +1099,14 @@ export class PrismaLibraryRepository implements LibraryRepository {
 
   async createShelf(
     userId: string | undefined,
-    input: { name: string; description?: string; isPublic?: boolean; bookIds?: string[] },
+    input: {
+      name: string;
+      description?: string;
+      isPublic?: boolean;
+      bookendTheme?: string;
+      woodTheme?: 'walnut' | 'oak' | 'espresso';
+      bookIds?: string[];
+    },
   ): Promise<CustomShelf> {
     const user = await this.resolveUserRecord(userId);
     const baseSlug = slugify(input.name);
@@ -1091,6 +1124,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
         slug,
         description: input.description ?? null,
         isPublic: input.isPublic ?? true,
+        bookendTheme: input.bookendTheme ?? 'none',
+        woodTheme: input.woodTheme ?? null,
         sortOrder: count,
         ...(uniqueBookIds.length > 0
           ? {
@@ -1110,6 +1145,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
       description: created.description ?? undefined,
       isPublic: created.isPublic,
       sortOrder: created.sortOrder,
+      bookendTheme: created.bookendTheme ?? 'none',
+      woodTheme: parseWoodTheme(created.woodTheme),
       bookIds: created.items.map((it) => it.userBookId),
     };
   }
@@ -1117,7 +1154,14 @@ export class PrismaLibraryRepository implements LibraryRepository {
   async updateShelf(
     _userId: string | undefined,
     shelfId: string,
-    input: { name?: string; description?: string | null; isPublic?: boolean; bookIds?: string[] },
+    input: {
+      name?: string;
+      description?: string | null;
+      isPublic?: boolean;
+      bookendTheme?: string;
+      woodTheme?: 'walnut' | 'oak' | 'espresso' | null;
+      bookIds?: string[];
+    },
   ): Promise<CustomShelf | null> {
     const existing = await this.prisma.shelf.findUnique({ where: { id: shelfId } });
     if (!existing) return null;
@@ -1143,6 +1187,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
           name: input.name?.trim() ? input.name.trim() : undefined,
           description: input.description !== undefined ? input.description : undefined,
           isPublic: input.isPublic !== undefined ? input.isPublic : undefined,
+          bookendTheme: input.bookendTheme !== undefined ? input.bookendTheme : undefined,
+          woodTheme: input.woodTheme !== undefined ? input.woodTheme : undefined,
         },
         include: { items: { orderBy: { position: 'asc' } } },
       });
@@ -1155,6 +1201,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
       description: updated.description ?? undefined,
       isPublic: updated.isPublic,
       sortOrder: updated.sortOrder,
+      bookendTheme: updated.bookendTheme ?? 'none',
+      woodTheme: parseWoodTheme(updated.woodTheme),
       bookIds: updated.items.map((it) => it.userBookId),
     };
   }
@@ -1183,6 +1231,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
       description: s.description ?? undefined,
       isPublic: s.isPublic,
       sortOrder: s.sortOrder,
+      bookendTheme: s.bookendTheme ?? 'none',
+      woodTheme: parseWoodTheme(s.woodTheme),
       bookIds: s.items.map((it) => it.userBookId),
     }));
   }
@@ -1237,6 +1287,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
       description: updated.description ?? undefined,
       isPublic: updated.isPublic,
       sortOrder: updated.sortOrder,
+      bookendTheme: updated.bookendTheme ?? 'none',
+      woodTheme: parseWoodTheme(updated.woodTheme),
       bookIds: updated.items.map((it) => it.userBookId),
     };
   }

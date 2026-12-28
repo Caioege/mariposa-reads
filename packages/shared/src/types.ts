@@ -93,6 +93,8 @@ export interface CustomShelf {
   description?: string;
   isPublic: boolean;
   sortOrder: number;
+  bookendTheme?: string;
+  woodTheme?: 'walnut' | 'oak' | 'espresso';
   bookIds: string[]; // userBook IDs na ordem escolhida pelo usuário
 }
 
@@ -109,6 +111,7 @@ export interface UserProfile {
   shelfTheme: string;
   theme?: 'dark' | 'light';
   bookendTheme?: string;
+  shelfBookends?: Record<string, string>;
   streakDays: number;
   isFollowing?: boolean;
   followersCount?: number;

@@ -182,7 +182,10 @@ export async function listUsers(): Promise<UserProfile[]> {
 export async function updateUserProfile(
   id: string,
   payload: Partial<
-    Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme'>
+    Pick<
+      UserProfile,
+      'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme' | 'shelfBookends'
+    >
   >,
 ): Promise<UserProfile> {
   return requestJson<UserProfile>(`/api/users/${encodeURIComponent(id)}`, {
@@ -281,6 +284,8 @@ export async function createShelf(payload: {
   name: string;
   description?: string;
   isPublic?: boolean;
+  bookendTheme?: string;
+  woodTheme?: 'walnut' | 'oak' | 'espresso';
   bookIds?: string[];
 }): Promise<CustomShelf> {
   return requestJson<CustomShelf>('/api/shelves', {
@@ -296,6 +301,8 @@ export async function updateShelf(
     name?: string;
     description?: string | null;
     isPublic?: boolean;
+    bookendTheme?: string;
+    woodTheme?: 'walnut' | 'oak' | 'espresso' | null;
     bookIds?: string[];
   },
 ): Promise<CustomShelf> {

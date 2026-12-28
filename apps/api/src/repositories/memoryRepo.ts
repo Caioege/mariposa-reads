@@ -332,15 +332,21 @@ export class MemoryLibraryRepository implements LibraryRepository {
   async updateUser(
     id: string,
     input: Partial<
-      Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme'>
+      Pick<
+        UserProfile,
+        'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme' | 'shelfBookends'
+      >
     > & { avatarUrl?: string | null },
   ): Promise<UserProfile | null> {
     const idx = this.users.findIndex((u) => u.id === id);
     if (idx === -1) return null;
-    const { avatarUrl, ...rest } = input;
+    const { avatarUrl, shelfBookends, ...rest } = input;
     this.users[idx] = {
       ...this.users[idx],
       ...rest,
+      ...(shelfBookends !== undefined
+        ? { shelfBookends: { ...(this.users[idx].shelfBookends ?? {}), ...shelfBookends } }
+        : {}),
       ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl ?? undefined } : {}),
       initials: input.name ? input.name.slice(0, 1).toUpperCase() : this.users[idx].initials,
     };
@@ -697,7 +703,14 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
   async createShelf(
     userId: string | undefined,
-    input: { name: string; description?: string; isPublic?: boolean; bookIds?: string[] },
+    input: {
+      name: string;
+      description?: string;
+      isPublic?: boolean;
+      bookendTheme?: string;
+      woodTheme?: 'walnut' | 'oak' | 'espresso';
+      bookIds?: string[];
+    },
   ): Promise<CustomShelf> {
     const user = this.resolveUser(userId);
     const list = this.shelvesByUser.get(user.id) ?? [];
@@ -708,6 +721,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
       description: input.description,
       isPublic: input.isPublic ?? true,
       sortOrder: list.length,
+      bookendTheme: input.bookendTheme ?? 'none',
+      woodTheme: input.woodTheme,
       bookIds: input.bookIds ? [...new Set(input.bookIds)] : [],
     };
     list.push(shelf);
@@ -718,7 +733,14 @@ export class MemoryLibraryRepository implements LibraryRepository {
   async updateShelf(
     userId: string | undefined,
     shelfId: string,
-    input: { name?: string; description?: string | null; isPublic?: boolean; bookIds?: string[] },
+    input: {
+      name?: string;
+      description?: string | null;
+      isPublic?: boolean;
+      bookendTheme?: string;
+      woodTheme?: 'walnut' | 'oak' | 'espresso' | null;
+      bookIds?: string[];
+    },
   ): Promise<CustomShelf | null> {
     const user = this.resolveUser(userId);
     const list = this.shelvesByUser.get(user.id) ?? [];
@@ -734,6 +756,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
     }
     if (input.isPublic !== undefined) {
       shelf.isPublic = input.isPublic;
+    }
+    if (input.bookendTheme !== undefined) {
+      shelf.bookendTheme = input.bookendTheme;
+    }
+    if (input.woodTheme !== undefined) {
+      shelf.woodTheme = input.woodTheme ?? undefined;
     }
     if (input.bookIds !== undefined) {
       shelf.bookIds = [...new Set(input.bookIds)];

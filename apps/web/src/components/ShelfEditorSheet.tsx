@@ -6,10 +6,17 @@ import {
   Globe,
   Lock,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from './icons';
 import type { CustomShelf, UserBook } from '@mariposa/shared';
+import { useSheetGesture } from '../lib/useSheetGesture';
+import { BookCover } from './BookCover';
+import { Bookshelf3D } from './Bookshelf3D';
+import { BOOKEND_OPTIONS, BookendPreview, WOOD_OPTIONS } from './ShelfBookend';
+
+type WoodId = 'walnut' | 'oak' | 'espresso';
 
 interface ShelfEditorSheetProps {
   shelf?: CustomShelf | null;
@@ -19,6 +26,8 @@ interface ShelfEditorSheetProps {
     name: string;
     description?: string;
     isPublic: boolean;
+    bookendTheme: string;
+    woodTheme: WoodId | null;
     bookIds: string[];
   }) => Promise<void>;
   onDelete?: (shelfId: string) => Promise<void>;
@@ -26,11 +35,11 @@ interface ShelfEditorSheetProps {
 }
 
 const NAME_SUGGESTIONS = [
+  'Fantasia Épica',
   'Ficção Científica',
   'Calhamaços',
   'Conforto',
   'Clube do Livro',
-  'Quero Releitura',
   'Favoritos do Ano',
 ];
 
@@ -45,9 +54,13 @@ export const ShelfEditorSheet: React.FC<ShelfEditorSheetProps> = ({
   const [name, setName] = useState(shelf?.name ?? '');
   const [description, setDescription] = useState(shelf?.description ?? '');
   const [isPublic, setIsPublic] = useState(shelf?.isPublic ?? true);
+  const [bookendTheme, setBookendTheme] = useState<string>(shelf?.bookendTheme ?? 'none');
+  const [woodTheme, setWoodTheme] = useState<WoodId | null>(shelf?.woodTheme ?? null);
   const [selectedIds, setSelectedIds] = useState<string[]>(shelf?.bookIds ?? []);
   const [filter, setFilter] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const gesture = useSheetGesture({ onClose, expandable: true, initialExpanded: true });
 
   const bookMap = useMemo(() => {
     const map = new Map<string, UserBook>();
@@ -103,6 +116,8 @@ export const ShelfEditorSheet: React.FC<ShelfEditorSheetProps> = ({
         name: cleanName,
         description: description.trim() || undefined,
         isPublic,
+        bookendTheme,
+        woodTheme,
         bookIds: selectedIds,
       });
       onClose();
@@ -113,21 +128,41 @@ export const ShelfEditorSheet: React.FC<ShelfEditorSheetProps> = ({
 
   return (
     <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet-panel full" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
+      <div
+        className={`sheet-panel full ${gesture.expanded ? 'expanded' : ''}`}
+        style={gesture.sheetStyle}
+        onClick={(e) => e.stopPropagation()}
+        onScroll={gesture.onBodyScroll}
+      >
+        <div className="sheet-drag-zone" {...gesture.handleProps}>
+          <div className="sheet-handle" />
+        </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div>
             <h2 className="serif" style={{ margin: 0, fontSize: 20 }}>
-              {isEditing ? 'Organizar prateleira' : 'Nova prateleira'}
+              {isEditing ? 'Personalizar prateleira' : 'Nova prateleira'}
             </h2>
             <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
-              Escolha os livros e a ordem exata das lombadas
+              Aparador, madeira e ordem exata das lombadas
             </p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar">
             <X size={17} />
           </button>
+        </div>
+
+        {/* Prévia ao vivo da prateleira */}
+        <div style={{ marginBottom: 14 }}>
+          <Bookshelf3D
+            books={orderedSelected.slice(0, 6)}
+            viewMode="spines"
+            singleRow
+            compact
+            bookendTheme={bookendTheme}
+            woodTheme={woodTheme ?? undefined}
+            onSelectBook={() => {}}
+          />
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -163,6 +198,54 @@ export const ShelfEditorSheet: React.FC<ShelfEditorSheetProps> = ({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
+
+          {/* Aparador desta prateleira */}
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
+              <Sparkles size={12} color="var(--accent-amber)" />
+              Aparador desta prateleira
+            </div>
+            <div className="chip-row" style={{ gap: 6 }}>
+              {BOOKEND_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`bookend-chip ${bookendTheme === opt.id ? 'active' : ''}`}
+                  onClick={() => setBookendTheme(opt.id)}
+                >
+                  <BookendPreview theme={opt.id} />
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Madeira desta prateleira */}
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+              Madeira desta prateleira
+            </div>
+            <div className="wood-pill-row">
+              <button
+                type="button"
+                className={`wood-pill-btn ${!woodTheme ? 'active' : ''}`}
+                onClick={() => setWoodTheme(null)}
+              >
+                Padrão
+              </button>
+              {WOOD_OPTIONS.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  className={`wood-pill-btn ${woodTheme === w.id ? 'active' : ''}`}
+                  onClick={() => setWoodTheme(w.id)}
+                >
+                  <span className="wood-dot" style={{ background: w.swatch }} />
+                  {w.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Visibility toggle */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
@@ -211,22 +294,16 @@ export const ShelfEditorSheet: React.FC<ShelfEditorSheetProps> = ({
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 8,
-                      padding: '7px 10px',
+                      gap: 9,
+                      padding: '6px 9px',
                       borderRadius: 12,
                       background: 'var(--bg-elevated)',
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    <span
-                      style={{
-                        width: 12,
-                        height: 28,
-                        borderRadius: 3,
-                        background: item.book.spineColor,
-                        flexShrink: 0,
-                      }}
-                    />
+                    <div style={{ width: 26, flexShrink: 0 }}>
+                      <BookCover book={item.book} size="xs" />
+                    </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {item.book.title}
@@ -297,7 +374,7 @@ export const ShelfEditorSheet: React.FC<ShelfEditorSheetProps> = ({
               />
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 210, overflowY: 'auto' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
               {availableBooks.map((item) => (
                 <button
                   key={item.id}
@@ -306,26 +383,25 @@ export const ShelfEditorSheet: React.FC<ShelfEditorSheetProps> = ({
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 8,
-                    padding: '7px 10px',
+                    gap: 9,
+                    padding: '6px 9px',
                     borderRadius: 11,
                     border: '1px solid var(--border-subtle)',
                     background: 'var(--bg-surface)',
                     textAlign: 'left',
                   }}
                 >
-                  <span
-                    style={{
-                      width: 10,
-                      height: 24,
-                      borderRadius: 2,
-                      background: item.book.spineColor,
-                      flexShrink: 0,
-                    }}
-                  />
-                  <span style={{ flex: 1, fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {item.book.title}
-                  </span>
+                  <div style={{ width: 24, flexShrink: 0 }}>
+                    <BookCover book={item.book} size="xs" />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {item.book.title}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                      {item.book.author}
+                    </div>
+                  </div>
                   <span className="tag-badge amber" style={{ fontSize: 10 }}>
                     + Incluir
                   </span>
@@ -336,7 +412,7 @@ export const ShelfEditorSheet: React.FC<ShelfEditorSheetProps> = ({
 
           <button type="submit" className="btn-primary" disabled={saving}>
             <Check size={15} />
-            {saving ? 'Salvando…' : isEditing ? 'Salvar organização' : 'Criar prateleira'}
+            {saving ? 'Salvando…' : isEditing ? 'Salvar personalização' : 'Criar prateleira'}
           </button>
 
           {isEditing && shelf && onDelete && (

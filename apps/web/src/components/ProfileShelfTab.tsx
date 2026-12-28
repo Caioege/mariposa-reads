@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Library,
   Lock,
+  Palette,
   Pencil,
   Plus,
   SlidersHorizontal,
@@ -19,7 +20,14 @@ import type { CustomShelf, UserBook, UserProfile } from '@mariposa/shared';
 import { BookCover } from './BookCover';
 import { Bookshelf3D } from './Bookshelf3D';
 import { UserAvatar } from './UserAvatar';
-import { BOOKEND_OPTIONS, BookendPreview } from './ShelfBookend';
+import {
+  BOOKEND_OPTIONS,
+  BookendPreview,
+  getBookendOption,
+  WOOD_OPTIONS,
+} from './ShelfBookend';
+
+type WoodId = 'walnut' | 'oak' | 'espresso';
 
 interface ProfileShelfTabProps {
   user: UserProfile;
@@ -33,7 +41,12 @@ interface ProfileShelfTabProps {
   onOpenNewShelf: () => void;
   onEditShelf: (shelf: CustomShelf) => void;
   onReorderShelves: (shelfIds: string[]) => Promise<void>;
-  onUpdateBookendTheme: (bookendTheme: string) => Promise<void>;
+  onUpdateShelfStyle: (
+    shelfId: string,
+    patch: { bookendTheme?: string; woodTheme?: WoodId | null },
+  ) => Promise<void>;
+  onUpdatePredefinedBookend: (shelfKey: string, bookendTheme: string) => Promise<void>;
+  onUpdateShelfTheme: (shelfTheme: WoodId) => Promise<void>;
   onSearchAuthor?: (author: string) => void;
   onOpenSkoobWizard?: () => void;
 }
@@ -42,6 +55,11 @@ const MONTH_NAMES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
+
+function normalizeWood(raw?: string | null): WoodId {
+  if (raw === 'oak' || raw === 'espresso' || raw === 'walnut') return raw;
+  return 'walnut';
+}
 
 export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
   user,
@@ -55,13 +73,20 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
   onOpenNewShelf,
   onEditShelf,
   onReorderShelves,
-  onUpdateBookendTheme,
+  onUpdateShelfStyle,
+  onUpdatePredefinedBookend,
+  onUpdateShelfTheme,
   onSearchAuthor,
   onOpenSkoobWizard,
 }) => {
   const [activeFilter, setActiveFilter] = useState<string>('stacked');
   const [viewMode, setViewMode] = useState<'spines' | 'covers'>('spines');
-  const [showBookendPicker, setShowBookendPicker] = useState(false);
+  const [showWoodPicker, setShowWoodPicker] = useState(false);
+  // Qual prateleira está com o seletor rápido de aparador/madeira aberto ("custom:<id>" ou "pre:<key>")
+  const [styleOpenKey, setStyleOpenKey] = useState<string | null>(null);
+
+  const defaultWood = normalizeWood(user.shelfTheme);
+  const shelfBookendsMap = user.shelfBookends ?? {};
 
   const top4 = useMemo(
     () =>
@@ -147,7 +172,9 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
     });
     return Array.from(groups.entries())
       .map(([author, items]) => {
-        const rated = items.map((i) => i.rating).filter((r): r is number => typeof r === 'number' && r > 0);
+        const rated = items
+          .map((i) => i.rating)
+          .filter((r): r is number => typeof r === 'number' && r > 0);
         const avg = rated.length > 0 ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
         return {
           author,
@@ -160,7 +187,10 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
   }, [books]);
 
   const monthlyGroups = useMemo(() => {
-    const map = new Map<string, { label: string; sortKey: string; items: UserBook[]; pages: number }>();
+    const map = new Map<
+      string,
+      { label: string; sortKey: string; items: UserBook[]; pages: number }
+    >();
     books
       .filter((b) => b.status === 'read' && b.finishedAt)
       .forEach((ub) => {
@@ -184,6 +214,71 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
     ids.splice(target, 0, moved);
     await onReorderShelves(ids);
   };
+
+  const renderInlineStyleDrawer = (options: {
+    title: string;
+    currentBookend: string;
+    onPickBookend: (id: string) => void;
+    woodValue?: WoodId | null;
+    onPickWood?: (wood: WoodId | null) => void;
+  }) => (
+    <div className="shelf-style-drawer">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <span style={{ fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <Sparkles size={12} color="var(--accent-amber)" />
+          {options.title}
+        </span>
+        <span className="section-subtitle">{getBookendOption(options.currentBookend).saga}</span>
+      </div>
+
+      <div className="chip-row" style={{ gap: 6 }}>
+        {BOOKEND_OPTIONS.map((opt) => {
+          const active = options.currentBookend === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              className={`bookend-chip ${active ? 'active' : ''}`}
+              onClick={() => options.onPickBookend(opt.id)}
+            >
+              <BookendPreview theme={opt.id} />
+              <span>{opt.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {options.onPickWood && (
+        <div style={{ marginTop: 10, paddingTop: 9, borderTop: '1px solid var(--border-subtle)' }}>
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
+            Madeira desta prateleira
+          </div>
+          <div className="wood-pill-row">
+            <button
+              type="button"
+              className={`wood-pill-btn ${!options.woodValue ? 'active' : ''}`}
+              onClick={() => options.onPickWood!(null)}
+            >
+              Padrão
+            </button>
+            {WOOD_OPTIONS.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                className={`wood-pill-btn ${options.woodValue === w.id ? 'active' : ''}`}
+                onClick={() => options.onPickWood!(w.id)}
+              >
+                <span className="wood-dot" style={{ background: w.swatch }} />
+                {w.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const getBookendForPredefined = (key: string) => shelfBookendsMap[key] || 'none';
 
   return (
     <div>
@@ -224,7 +319,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
                   className="icon-btn"
                   style={{ width: 32, height: 32 }}
                   onClick={onOpenEditProfile}
-                  title="Editar perfil e madeira da estante"
+                  title="Editar perfil"
                 >
                   <Pencil size={13} />
                 </button>
@@ -308,7 +403,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
       )}
 
       {/* Estante Virtual header */}
-      <div className="section-header" style={{ marginTop: 24 }}>
+      <div className="section-header" style={{ marginTop: 22 }}>
         <div>
           <h2 className="section-title">Estante Virtual</h2>
           <span className="section-subtitle">
@@ -330,16 +425,13 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
               padding: '5px 9px',
               minHeight: 32,
               fontSize: 11.5,
-              borderColor:
-                showBookendPicker || (user.bookendTheme && user.bookendTheme !== 'none')
-                  ? 'var(--accent-amber)'
-                  : undefined,
+              borderColor: showWoodPicker ? 'var(--accent-amber)' : undefined,
             }}
-            onClick={() => setShowBookendPicker((v) => !v)}
-            title="Aparador de livros de sagas"
+            onClick={() => setShowWoodPicker((v) => !v)}
+            title="Madeira padrão da estante"
           >
-            <Sparkles size={13} color="var(--accent-amber)" />
-            Aparador
+            <Palette size={13} color="var(--accent-amber)" />
+            Madeira
           </button>
           <button
             type="button"
@@ -397,35 +489,30 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
         </div>
       </div>
 
-      {showBookendPicker && (
-        <section className="surface-card" style={{ padding: 12, marginBottom: 12 }}>
+      {showWoodPicker && (
+        <div className="shelf-style-drawer" style={{ marginBottom: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700 }}>Aparadores de sagas na estante</span>
-            <span className="section-subtitle">
-              {BOOKEND_OPTIONS.find((b) => b.id === (user.bookendTheme || 'none'))?.saga ?? 'Sem aparador'}
-            </span>
+            <span style={{ fontSize: 11.5, fontWeight: 700 }}>Madeira padrão das estantes</span>
+            <span className="section-subtitle">cada prateleira pode variar</span>
           </div>
-          <div className="chip-row">
-            {BOOKEND_OPTIONS.map((opt) => {
-              const active = (user.bookendTheme || 'none') === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`bookend-chip ${active ? 'active' : ''}`}
-                  onClick={() => onUpdateBookendTheme(opt.id)}
-                >
-                  <BookendPreview theme={opt.id} />
-                  <span>{opt.label}</span>
-                </button>
-              );
-            })}
+          <div className="wood-pill-row">
+            {WOOD_OPTIONS.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                className={`wood-pill-btn ${defaultWood === w.id ? 'active' : ''}`}
+                onClick={() => onUpdateShelfTheme(w.id)}
+              >
+                <span className="wood-dot" style={{ background: w.swatch }} />
+                {w.label}
+              </button>
+            ))}
           </div>
-        </section>
+        </div>
       )}
 
       {/* Filter chips */}
-      <div className="chip-row" style={{ marginBottom: 8 }}>
+      <div className="chip-row" style={{ marginBottom: 10 }}>
         <button
           type="button"
           className={`chip ${activeFilter === 'stacked' ? 'active' : ''}`}
@@ -471,24 +558,28 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
       </div>
 
       {activeFilter === 'stacked' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {/* Custom shelves first (user-curated floors!) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+          {/* Prateleiras personalizadas (com aparador e madeira próprios!) */}
           {orderedCustomShelves.map((shelf, idx) => {
             const shelfBooks = shelf.bookIds
               .map((id) => bookMap.get(id))
               .filter((b): b is UserBook => Boolean(b));
+            const shelfKey = `custom:${shelf.id}`;
+            const isStyleOpen = styleOpenKey === shelfKey;
+            const currentBookend = shelf.bookendTheme || 'none';
+            const bookendMeta = getBookendOption(currentBookend);
 
             return (
               <section key={shelf.id}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="serif" style={{ fontSize: 16, fontWeight: 600 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 4 }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span className="serif" style={{ fontSize: 16.5, fontWeight: 600 }}>
                         {shelf.name}
                       </span>
                       {!shelf.isPublic && (
-                        <span className="tag-badge" style={{ fontSize: 10 }}>
-                          <Lock size={10} /> Privada
+                        <span className="tag-badge" style={{ fontSize: 9.5 }}>
+                          <Lock size={9} /> Privada
                         </span>
                       )}
                       <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -496,50 +587,82 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
                       </span>
                     </div>
                     {shelf.description && (
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 1 }}>
                         {shelf.description}
                       </div>
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
                     <button
                       type="button"
                       className="icon-btn"
-                      style={{ width: 28, height: 28 }}
+                      style={{ width: 26, height: 26 }}
                       disabled={idx === 0}
                       onClick={() => moveShelfOrder(idx, -1)}
                       title="Subir andar"
                     >
-                      <ArrowUp size={13} />
+                      <ArrowUp size={12} />
                     </button>
                     <button
                       type="button"
                       className="icon-btn"
-                      style={{ width: 28, height: 28 }}
+                      style={{ width: 26, height: 26 }}
                       disabled={idx === orderedCustomShelves.length - 1}
                       onClick={() => moveShelfOrder(idx, 1)}
                       title="Descer andar"
                     >
-                      <ArrowDown size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      style={{ padding: '4px 9px', minHeight: 28, fontSize: 11 }}
-                      onClick={() => onEditShelf(shelf)}
-                    >
-                      <SlidersHorizontal size={12} /> Organizar
+                      <ArrowDown size={12} />
                     </button>
                   </div>
                 </div>
+
+                {/* Ações rápidas da prateleira */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={`shelf-action-chip ${isStyleOpen || currentBookend !== 'none' ? 'active' : ''}`}
+                    onClick={() => setStyleOpenKey(isStyleOpen ? null : shelfKey)}
+                  >
+                    <Sparkles size={11} color="var(--accent-amber)" />
+                    {currentBookend !== 'none' ? bookendMeta.label : 'Aparador'}
+                  </button>
+                  <button
+                    type="button"
+                    className="shelf-action-chip"
+                    onClick={() => onEditShelf(shelf)}
+                  >
+                    <SlidersHorizontal size={11} /> Organizar
+                  </button>
+                  {shelf.woodTheme && (
+                    <span className="shelf-action-chip" style={{ cursor: 'default' }}>
+                      <span
+                        className="wood-dot"
+                        style={{
+                          background: WOOD_OPTIONS.find((w) => w.id === shelf.woodTheme)?.swatch,
+                        }}
+                      />
+                      {WOOD_OPTIONS.find((w) => w.id === shelf.woodTheme)?.label}
+                    </span>
+                  )}
+                </div>
+
+                {isStyleOpen &&
+                  renderInlineStyleDrawer({
+                    title: `Aparador de “${shelf.name}”`,
+                    currentBookend,
+                    onPickBookend: (id) => onUpdateShelfStyle(shelf.id, { bookendTheme: id }),
+                    woodValue: shelf.woodTheme ?? null,
+                    onPickWood: (wood) => onUpdateShelfStyle(shelf.id, { woodTheme: wood }),
+                  })}
 
                 {shelfBooks.length > 0 ? (
                   <Bookshelf3D
                     books={shelfBooks}
                     viewMode="spines"
                     singleRow
-                    bookendTheme={user.bookendTheme}
+                    bookendTheme={currentBookend}
+                    woodTheme={shelf.woodTheme}
                     onSelectBook={onSelectBook}
                   />
                 ) : (
@@ -548,7 +671,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
                     onClick={() => onEditShelf(shelf)}
                     style={{
                       width: '100%',
-                      marginTop: 8,
+                      marginTop: 6,
                       padding: '16px 12px',
                       borderRadius: 14,
                       border: '1px dashed var(--border-strong)',
@@ -565,7 +688,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
             );
           })}
 
-          {/* Predefined shelves */}
+          {/* Empty state quando não há nenhum livro */}
           {predefinedRows.length === 0 && orderedCustomShelves.length === 0 && (
             <section
               className="surface-card"
@@ -590,38 +713,64 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
               </div>
             </section>
           )}
-          {predefinedRows.map((row) => (
-            <section key={row.id}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-                <div>
-                  <span className="serif" style={{ fontSize: 16, fontWeight: 600 }}>
-                    {row.name}
-                  </span>{' '}
-                  <span className="tag-badge" style={{ fontSize: 10, marginLeft: 4 }}>
-                    Padrão
-                  </span>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{row.desc}</div>
-                </div>
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  style={{ fontSize: 11.5 }}
-                  onClick={() => setActiveFilter(row.id)}
-                >
-                  Ver tudo ({row.items.length})
-                </button>
-              </div>
-              <Bookshelf3D
-                books={row.items}
-                viewMode="spines"
-                singleRow
-                bookendTheme={user.bookendTheme}
-                onSelectBook={onSelectBook}
-              />
-            </section>
-          ))}
 
-          {/* CTA create another */}
+          {/* Prateleiras padrão (cada uma com seu próprio aparador!) */}
+          {predefinedRows.map((row) => {
+            const shelfKey = `pre:${row.id}`;
+            const isStyleOpen = styleOpenKey === shelfKey;
+            const currentBookend = getBookendForPredefined(row.id);
+            const bookendMeta = getBookendOption(currentBookend);
+
+            return (
+              <section key={row.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <div>
+                    <span className="serif" style={{ fontSize: 16.5, fontWeight: 600 }}>
+                      {row.name}
+                    </span>{' '}
+                    <span className="tag-badge" style={{ fontSize: 9.5, marginLeft: 3 }}>
+                      Padrão
+                    </span>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{row.desc}</div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <button
+                      type="button"
+                      className={`shelf-action-chip ${isStyleOpen || currentBookend !== 'none' ? 'active' : ''}`}
+                      onClick={() => setStyleOpenKey(isStyleOpen ? null : shelfKey)}
+                    >
+                      <Sparkles size={11} color="var(--accent-amber)" />
+                      {currentBookend !== 'none' ? bookendMeta.label : 'Aparador'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ fontSize: 11.5, padding: '4px 6px' }}
+                      onClick={() => setActiveFilter(row.id)}
+                    >
+                      Ver ({row.items.length})
+                    </button>
+                  </div>
+                </div>
+
+                {isStyleOpen &&
+                  renderInlineStyleDrawer({
+                    title: `Aparador de “${row.name}”`,
+                    currentBookend,
+                    onPickBookend: (id) => onUpdatePredefinedBookend(row.id, id),
+                  })}
+
+                <Bookshelf3D
+                  books={row.items}
+                  viewMode="spines"
+                  singleRow
+                  bookendTheme={currentBookend}
+                  onSelectBook={onSelectBook}
+                />
+              </section>
+            );
+          })}
+
           <button
             type="button"
             className="btn-secondary"
@@ -692,7 +841,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
                     {group.label}
                   </div>
                   <span className="tag-badge amber mono">
-                    {group.items.length} livro(s) · {group.pages.toLocaleString('pt-BR')} pág.
+                    {group.items.length} {group.items.length === 1 ? 'livro' : 'livros'} · {group.pages.toLocaleString('pt-BR')} pág.
                   </span>
                 </div>
                 <div className="chip-row" style={{ gap: 8 }}>
@@ -713,26 +862,86 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
         </div>
       ) : (
         <>
-          {selectedCustomShelf && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, fontSize: 12 }}>
-              <span style={{ color: 'var(--text-secondary)' }}>
-                {selectedCustomShelf.description || 'Prateleira personalizada'}
-              </span>
+          {selectedCustomShelf ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
+                <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                  {selectedCustomShelf.description || 'Prateleira personalizada'}
+                </span>
+                <div style={{ display: 'flex', gap: 5 }}>
+                  <button
+                    type="button"
+                    className={`shelf-action-chip ${styleOpenKey === `custom:${selectedCustomShelf.id}` || (selectedCustomShelf.bookendTheme && selectedCustomShelf.bookendTheme !== 'none') ? 'active' : ''}`}
+                    onClick={() =>
+                      setStyleOpenKey(
+                        styleOpenKey === `custom:${selectedCustomShelf.id}`
+                          ? null
+                          : `custom:${selectedCustomShelf.id}`,
+                      )
+                    }
+                  >
+                    <Sparkles size={11} color="var(--accent-amber)" />
+                    {getBookendOption(selectedCustomShelf.bookendTheme).id !== 'none'
+                      ? getBookendOption(selectedCustomShelf.bookendTheme).label
+                      : 'Aparador'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ padding: '4px 10px', minHeight: 28, fontSize: 11.5 }}
+                    onClick={() => onEditShelf(selectedCustomShelf)}
+                  >
+                    <SlidersHorizontal size={12} /> Organizar
+                  </button>
+                </div>
+              </div>
+              {styleOpenKey === `custom:${selectedCustomShelf.id}` &&
+                renderInlineStyleDrawer({
+                  title: `Aparador de “${selectedCustomShelf.name}”`,
+                  currentBookend: selectedCustomShelf.bookendTheme || 'none',
+                  onPickBookend: (id) =>
+                    onUpdateShelfStyle(selectedCustomShelf.id, { bookendTheme: id }),
+                  woodValue: selectedCustomShelf.woodTheme ?? null,
+                  onPickWood: (wood) =>
+                    onUpdateShelfStyle(selectedCustomShelf.id, { woodTheme: wood }),
+                })}
+            </>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
               <button
                 type="button"
-                className="btn-secondary"
-                style={{ padding: '4px 10px', minHeight: 28, fontSize: 11.5 }}
-                onClick={() => onEditShelf(selectedCustomShelf)}
+                className={`shelf-action-chip ${styleOpenKey === `pre:${activeFilter}` || getBookendForPredefined(activeFilter) !== 'none' ? 'active' : ''}`}
+                onClick={() =>
+                  setStyleOpenKey(
+                    styleOpenKey === `pre:${activeFilter}` ? null : `pre:${activeFilter}`,
+                  )
+                }
               >
-                <SlidersHorizontal size={12} /> Organizar / + Livros
+                <Sparkles size={11} color="var(--accent-amber)" />
+                {getBookendForPredefined(activeFilter) !== 'none'
+                  ? getBookendOption(getBookendForPredefined(activeFilter)).label
+                  : 'Aparador desta vista'}
               </button>
             </div>
           )}
 
+          {!selectedCustomShelf &&
+            styleOpenKey === `pre:${activeFilter}` &&
+            renderInlineStyleDrawer({
+              title: 'Aparador desta prateleira',
+              currentBookend: getBookendForPredefined(activeFilter),
+              onPickBookend: (id) => onUpdatePredefinedBookend(activeFilter, id),
+            })}
+
           <Bookshelf3D
             books={filteredBooks}
             viewMode={viewMode}
-            bookendTheme={user.bookendTheme}
+            bookendTheme={
+              selectedCustomShelf
+                ? selectedCustomShelf.bookendTheme || 'none'
+                : getBookendForPredefined(activeFilter)
+            }
+            woodTheme={selectedCustomShelf?.woodTheme}
             onSelectBook={onSelectBook}
           />
         </>
