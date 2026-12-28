@@ -334,6 +334,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
         ctx.fillText(kicker, w / 2, isStory ? 176 : 120);
 
         drawBookCover((w - coverW) / 2, coverY, coverW, coverH);
+        ctx.textAlign = 'center';
 
         let y = coverY + coverH + (isStory ? 96 : 68);
 
@@ -388,6 +389,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           ctx.fill();
 
           ctx.fillStyle = palette.ink;
+          ctx.textAlign = 'center';
           qLines.forEach((ln, idx) => ctx.fillText(ln, w / 2, y + 32 + idx * lineH));
         }
 

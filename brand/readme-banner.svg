@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" fill="none" role="img" aria-label="Mariposa — Só mais um capítulo">
+  <defs>
+    <linearGradient id="bannerBg" x1="0" y1="0" x2="1280" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F0D14" />
+      <stop offset="55%" stop-color="#15121E" />
+      <stop offset="100%" stop-color="#1C1628" />
+    </linearGradient>
+    <radialGradient id="bannerAmber" cx="16%" cy="32%" r="42%">
+      <stop offset="0%" stop-color="#F2A93B" stop-opacity="0.34" />
+      <stop offset="55%" stop-color="#F2A93B" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#F2A93B" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="bannerIris" cx="84%" cy="28%" r="44%">
+      <stop offset="0%" stop-color="#9B7EDE" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#9B7EDE" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="mothWing" x1="16" y1="30" x2="104" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFCA6B" />
+      <stop offset="55%" stop-color="#F2A93B" />
+      <stop offset="100%" stop-color="#E07157" />
+    </linearGradient>
+    <linearGradient id="mothLower" x1="60" y1="68" x2="60" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9B7EDE" />
+      <stop offset="100%" stop-color="#6B4FB8" />
+    </linearGradient>
+    <linearGradient id="plankTop" x1="870" y1="274" x2="1220" y2="274" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4B392E" />
+      <stop offset="100%" stop-color="#2E231C" />
+    </linearGradient>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="360" rx="24" fill="url(#bannerBg)" />
+  <rect width="1280" height="360" rx="24" fill="url(#bannerAmber)" />
+  <rect width="1280" height="360" rx="24" fill="url(#bannerIris)" />
+  <rect x="1" y="1" width="1278" height="358" rx="23" stroke="#F5EFE6" stroke-opacity="0.1" stroke-width="2" />
+
+  <!-- Subtle stars / dust motes under lamp -->
+  <circle cx="152" cy="76" r="2.2" fill="#FFCA6B" fill-opacity="0.6" />
+  <circle cx="242" cy="64" r="1.6" fill="#F5EFE6" fill-opacity="0.4" />
+  <circle cx="78" cy="148" r="1.8" fill="#FFCA6B" fill-opacity="0.45" />
+  <circle cx="760" cy="82" r="1.8" fill="#9B7EDE" fill-opacity="0.55" />
+  <circle cx="826" cy="138" r="1.4" fill="#F5EFE6" fill-opacity="0.35" />
+
+  <!-- Stylized bookshelf silhouette on right -->
+  <g transform="translate(888, 0)">
+    <!-- Book spines -->
+    <rect x="18" y="102" width="30" height="172" rx="3" fill="#8B3A2B" />
+    <rect x="18" y="114" width="30" height="3" fill="#F0B65E" fill-opacity="0.7" />
+    <rect x="18" y="256" width="30" height="2" fill="#F0B65E" fill-opacity="0.55" />
+
+    <rect x="52" y="84" width="44" height="190" rx="3" fill="#B56E2C" />
+    <rect x="52" y="98" width="44" height="4" fill="#FFE2A8" fill-opacity="0.65" />
+    <rect x="52" y="252" width="44" height="3" fill="#FFE2A8" fill-opacity="0.45" />
+
+    <rect x="100" y="116" width="28" height="158" rx="3" fill="#1E2D3D" />
+    <rect x="100" y="128" width="28" height="2.5" fill="#D9B166" fill-opacity="0.75" />
+
+    <rect x="132" y="92" width="38" height="182" rx="3" fill="#2B5B4B" />
+    <rect x="132" y="108" width="38" height="3" fill="#F3C76B" fill-opacity="0.7" />
+    <rect x="132" y="256" width="38" height="2.5" fill="#F3C76B" fill-opacity="0.5" />
+
+    <rect x="174" y="132" width="24" height="142" rx="3" fill="#C46C7B" />
+    <rect x="174" y="144" width="24" height="2" fill="#FFE8B6" fill-opacity="0.75" />
+
+    <rect x="202" y="108" width="34" height="166" rx="3" fill="#3A2E47" />
+    <rect x="202" y="120" width="34" height="3" fill="#E07157" fill-opacity="0.75" />
+    <rect x="202" y="254" width="34" height="2" fill="#E07157" fill-opacity="0.5" />
+
+    <!-- Tilted book -->
+    <g transform="translate(248, 274) rotate(12)">
+      <rect x="0" y="-168" width="36" height="168" rx="3" fill="#2E6378" />
+      <rect x="0" y="-154" width="36" height="3" fill="#F2C185" fill-opacity="0.75" />
+      <rect x="0" y="-18" width="36" height="2.5" fill="#F2C185" fill-opacity="0.55" />
+    </g>
+
+    <!-- Shelf ribbon glow dot -->
+    <circle cx="33" cy="110" r="3" fill="#FFCA6B" />
+    <circle cx="151" cy="100" r="3" fill="#FFCA6B" />
+
+    <!-- Wood plank -->
+    <rect x="-12" y="274" width="348" height="10" rx="2" fill="url(#plankTop)" />
+    <rect x="-12" y="283" width="348" height="15" rx="3" fill="#241B16" />
+    <rect x="-12" y="283" width="348" height="1" fill="#FFE8CC" fill-opacity="0.16" />
+    <rect x="-4" y="298" width="332" height="16" rx="8" fill="#000000" fill-opacity="0.34" />
+  </g>
+
+  <!-- Moth emblem -->
+  <g transform="translate(76, 80) scale(1.62)">
+    <path d="M58 67C47 69 32 76 34 89C35 97 46 99 54 90C57 86 58 76 58 67Z" fill="url(#mothLower)" />
+    <path d="M62 67C73 69 88 76 86 89C85 97 74 99 66 90C63 86 62 76 62 67Z" fill="url(#mothLower)" />
+    <path d="M57 52C48 39 30 33 17 38C13 40 13 46 16 55C20 67 28 74 42 71C49 69.5 54 64 57 58V52Z" fill="url(#mothWing)" />
+    <path d="M63 52C72 39 90 33 103 38C107 40 107 46 104 55C100 67 92 74 78 71C71 69.5 66 64 63 58V52Z" fill="url(#mothWing)" />
+    <path d="M53 51C45 43 32 40 22 43" stroke="#FFF6E5" stroke-opacity="0.48" stroke-width="2" stroke-linecap="round" />
+    <path d="M67 51C75 43 88 40 98 43" stroke="#FFF6E5" stroke-opacity="0.48" stroke-width="2" stroke-linecap="round" />
+    <circle cx="33" cy="52" r="2.3" fill="#FFF7E8" fill-opacity="0.8" />
+    <circle cx="87" cy="52" r="2.3" fill="#FFF7E8" fill-opacity="0.8" />
+    <rect x="57.2" y="45" width="5.6" height="44" rx="2.8" fill="#F5EFE6" />
+    <circle cx="60" cy="43" r="3.6" fill="#F5EFE6" />
+    <path d="M58 41C55 33 50 28 46 26" stroke="#F5EFE6" stroke-width="2" stroke-linecap="round" />
+    <path d="M62 41C65 33 70 28 74 26" stroke="#F5EFE6" stroke-width="2" stroke-linecap="round" />
+    <path d="M60 14C60 14 66 21.2 66 25.5C66 28.8137 63.3137 31.5 60 31.5C56.6863 31.5 54 28.8137 54 25.5C54 21.2 60 14 60 14Z" fill="#FFCA6B" />
+    <circle cx="60" cy="25.5" r="2.3" fill="#FFFDF8" />
+  </g>
+
+  <!-- Title & Copy -->
+  <text x="296" y="156" fill="#F5EFE6" font-family="Georgia, 'Times New Roman', serif" font-size="88" font-weight="700" letter-spacing="-2">mariposa</text>
+  <text x="302" y="186" fill="#F2A93B" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700" letter-spacing="4">SÓ MAIS UM CAPÍTULO</text>
+  <text x="302" y="226" fill="#C7C0D4" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="21" font-weight="400">Seu diário de leitura e estante virtual com lombadas 3D,</text>
+  <text x="302" y="254" fill="#C7C0D4" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="21" font-weight="400">cards para Stories &amp; X e leitura a dois sem spoilers.</text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(302, 278)">
+    <rect x="0" y="0" width="124" height="32" rx="16" fill="#221E2E" stroke="#F2A93B" stroke-opacity="0.4" />
+    <text x="62" y="21" text-anchor="middle" fill="#FFCA6B" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Estante 3D</text>
+
+    <rect x="136" y="0" width="154" height="32" rx="16" fill="#221E2E" stroke="#F5EFE6" stroke-opacity="0.16" />
+    <text x="213" y="21" text-anchor="middle" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Cards p/ Stories</text>
+
+    <rect x="302" y="0" width="142" height="32" rx="16" fill="#221E2E" stroke="#9B7EDE" stroke-opacity="0.45" />
+    <text x="373" y="21" text-anchor="middle" fill="#C8B6FF" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Leitura a Dois</text>
+
+    <rect x="456" y="0" width="100" height="32" rx="16" fill="#221E2E" stroke="#6BBF8E" stroke-opacity="0.45" />
+    <text x="506" y="21" text-anchor="middle" fill="#94DFB3" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="600">100% BR</text>
+  </g>
+</svg>

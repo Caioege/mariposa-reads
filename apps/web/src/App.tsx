@@ -11,15 +11,41 @@ import { BrandSystemTab } from './components/BrandSystemTab';
 import { BookDetailSheet } from './components/BookDetailSheet';
 import { ShareCardStudio } from './components/ShareCardStudio';
 
+const VALID_TABS: AppTab[] = ['home', 'shelf', 'import', 'brand'];
+
+function readInitialQueryParams() {
+  if (typeof window === 'undefined') {
+    return {
+      tab: 'home' as AppTab,
+      theme: 'dark' as 'dark' | 'light',
+      studio: false,
+      bare: false,
+    };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = params.get('tab') as AppTab | null;
+  const rawTheme = params.get('theme');
+  return {
+    tab: rawTab && VALID_TABS.includes(rawTab) ? rawTab : ('home' as AppTab),
+    theme: rawTheme === 'light' ? ('light' as const) : ('dark' as const),
+    studio: params.get('studio') === '1',
+    bare: params.get('bare') === '1',
+  };
+}
+
 export const App: React.FC = () => {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const initialParams = readInitialQueryParams();
+  const [theme, setTheme] = useState<'dark' | 'light'>(initialParams.theme);
   const [framed, setFramed] = useState(true);
-  const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [activeTab, setActiveTab] = useState<AppTab>(initialParams.tab);
   const [books, setBooks] = useState<UserBook[]>(INITIAL_USER_BOOKS);
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
-  const [cardStudioBookId, setCardStudioBookId] = useState<string | undefined>(undefined);
-  const [cardStudioOpen, setCardStudioOpen] = useState(false);
+  const [cardStudioBookId, setCardStudioBookId] = useState<string | undefined>(
+    initialParams.studio ? INITIAL_USER_BOOKS[0]?.id : undefined,
+  );
+  const [cardStudioOpen, setCardStudioOpen] = useState(initialParams.studio);
   const [toast, setToast] = useState<string | null>(null);
+  const isBare = initialParams.bare;
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -76,33 +102,35 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="desktop-stage">
+    <div className={`desktop-stage ${isBare ? 'bare' : ''}`}>
       {/* Discreet desktop preview toolbar */}
-      <div className={`stage-toolbar ${framed ? '' : 'expanded'}`}>
-        <div className="stage-toolbar-group">
-          <Smartphone size={14} color="var(--accent-amber)" />
-          <span>
-            <strong>Mariposa</strong> — protótipo mobile-first
-          </span>
+      {!isBare && (
+        <div className={`stage-toolbar ${framed ? '' : 'expanded'}`}>
+          <div className="stage-toolbar-group">
+            <Smartphone size={14} color="var(--accent-amber)" />
+            <span>
+              <strong>Mariposa</strong> — protótipo mobile-first
+            </span>
+          </div>
+          <div className="stage-toolbar-group">
+            <button type="button" className="stage-pill-btn" onClick={toggleTheme}>
+              {theme === 'dark' ? <Sun size={12} /> : <Moon size={12} />}
+              {theme === 'dark' ? 'Papel' : 'Meia-Noite'}
+            </button>
+            <button
+              type="button"
+              className="stage-pill-btn"
+              onClick={() => setFramed((v) => !v)}
+            >
+              {framed ? <Maximize2 size={12} /> : <Minimize2 size={12} />}
+              {framed ? 'Expandir' : 'Celular'}
+            </button>
+          </div>
         </div>
-        <div className="stage-toolbar-group">
-          <button type="button" className="stage-pill-btn" onClick={toggleTheme}>
-            {theme === 'dark' ? <Sun size={12} /> : <Moon size={12} />}
-            {theme === 'dark' ? 'Papel' : 'Meia-Noite'}
-          </button>
-          <button
-            type="button"
-            className="stage-pill-btn"
-            onClick={() => setFramed((v) => !v)}
-          >
-            {framed ? <Maximize2 size={12} /> : <Minimize2 size={12} />}
-            {framed ? 'Expandir' : 'Celular'}
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* App Shell */}
-      <div className={`app-frame ${framed ? 'framed' : 'expanded'}`}>
+      <div className={`app-frame ${isBare ? 'bare' : framed ? 'framed' : 'expanded'}`}>
         {toast && <div className="toast-banner">{toast}</div>}
 
         <main className="app-scroll">

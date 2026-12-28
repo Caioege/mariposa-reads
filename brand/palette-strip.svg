@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 175" fill="none" role="img" aria-label="Paleta de cores oficial do Mariposa">
+  <!-- Card 1: Noite de Veludo -->
+  <g transform="translate(8, 12)">
+    <rect width="186" height="150" rx="18" fill="#181521" stroke="#F5EFE6" stroke-opacity="0.12" />
+    <rect x="12" y="12" width="162" height="78" rx="12" fill="#0F0D14" stroke="#F5EFE6" stroke-opacity="0.1" />
+    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Noite de Veludo</text>
+    <text x="20" y="134" fill="#B5AEC2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#0F0D14</text>
+  </g>
+
+  <!-- Card 2: Capa Noturna -->
+  <g transform="translate(208, 12)">
+    <rect width="186" height="150" rx="18" fill="#181521" stroke="#F5EFE6" stroke-opacity="0.12" />
+    <rect x="12" y="12" width="162" height="78" rx="12" fill="#181521" stroke="#F5EFE6" stroke-opacity="0.16" />
+    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Capa Noturna</text>
+    <text x="20" y="134" fill="#B5AEC2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#181521</text>
+  </g>
+
+  <!-- Card 3: Luz de Abajur -->
+  <g transform="translate(408, 12)">
+    <rect width="186" height="150" rx="18" fill="#181521" stroke="#F2A93B" stroke-opacity="0.4" />
+    <rect x="12" y="12" width="162" height="78" rx="12" fill="#F2A93B" />
+    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Luz de Abajur</text>
+    <text x="20" y="134" fill="#FFCA6B" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#F2A93B</text>
+  </g>
+
+  <!-- Card 4: Íris Noturna -->
+  <g transform="translate(608, 12)">
+    <rect width="186" height="150" rx="18" fill="#181521" stroke="#9B7EDE" stroke-opacity="0.35" />
+    <rect x="12" y="12" width="162" height="78" rx="12" fill="#9B7EDE" />
+    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Íris Noturna</text>
+    <text x="20" y="134" fill="#C8B6FF" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#9B7EDE</text>
+  </g>
+
+  <!-- Card 5: Terracota -->
+  <g transform="translate(808, 12)">
+    <rect width="186" height="150" rx="18" fill="#181521" stroke="#E07157" stroke-opacity="0.35" />
+    <rect x="12" y="12" width="162" height="78" rx="12" fill="#E07157" />
+    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Terracota</text>
+    <text x="20" y="134" fill="#F2A492" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#E07157</text>
+  </g>
+
+  <!-- Card 6: Verde Sálvia -->
+  <g transform="translate(1008, 12)">
+    <rect width="186" height="150" rx="18" fill="#181521" stroke="#6BBF8E" stroke-opacity="0.35" />
+    <rect x="12" y="12" width="162" height="78" rx="12" fill="#6BBF8E" />
+    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Verde Sálvia</text>
+    <text x="20" y="134" fill="#9EE0B5" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#6BBF8E</text>
+  </g>
+</svg>

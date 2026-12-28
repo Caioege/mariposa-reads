@@ -1,64 +1,207 @@
-# Mariposa
+<div align="center">
 
-Aplicativo brasileiro de leituras, resenhas e descoberta literária.
+<a href="#-mariposa">
+  <img src="brand/readme-banner.svg" alt="Mariposa — Só mais um capítulo" width="100%" />
+</a>
+
+<br />
+<br />
+
+<p>
+  <img src="https://img.shields.io/badge/React-19-0F0D14?style=for-the-badge&logo=react&logoColor=F2A93B&labelColor=181521" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5.7-0F0D14?style=for-the-badge&logo=typescript&logoColor=9B7EDE&labelColor=181521" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Vite-6-0F0D14?style=for-the-badge&logo=vite&logoColor=FFCA6B&labelColor=181521" alt="Vite" />
+  <img src="https://img.shields.io/badge/MySQL-8.0_+_Prisma-0F0D14?style=for-the-badge&logo=mysql&logoColor=6BBF8E&labelColor=181521" alt="MySQL 8.0 + Prisma" />
+  <img src="https://img.shields.io/badge/Mobile--First-PWA_→_Expo-0F0D14?style=for-the-badge&labelColor=181521&color=E07157" alt="Mobile-First PWA para Expo" />
+</p>
+
+<p>
+  <a href="#-telas-do-protótipo"><strong>Telas</strong></a> ·
+  <a href="#-identidade-visual"><strong>Branding</strong></a> ·
+  <a href="#-funcionalidades"><strong>Funcionalidades</strong></a> ·
+  <a href="#-importação--sincronização"><strong>Importação</strong></a> ·
+  <a href="#-roadmap"><strong>Roadmap</strong></a> ·
+  <a href="#-documentação"><strong>Docs</strong></a> ·
+  <a href="#-como-rodar"><strong>Como rodar</strong></a>
+</p>
+
+</div>
+
+---
 
 ## Sobre o projeto
 
 O **Mariposa** nasce com o objetivo de criar uma alternativa brasileira moderna e social a plataformas como o Skoob e afins — feita sob medida para quem ama ler, acompanhar suas leituras, trocar impressões e descobrir boas histórias sem esbarrar nas limitações dos aplicativos atuais.
 
-## Por que "Mariposa"?
-
-A escolha do nome buscou fugir do óbvio e construir uma marca própria, memorável e com alma brasileira:
-
-- **A metáfora:** assim como mariposas são atraídas pela luz à noite, leitores apaixonados viram a noite atraídos pela luz do abajur ou da tela — sempre rendidos ao clássico *"só mais um capítulo"*.
-- **Fora da casinha (não literal):** em vez de recorrer a palavras clichês como *livro*, *página*, *estante* ou *resenha*, o nome surpreende, gera curiosidade e provoca um sorriso quando a pessoa entende a referência.
-- **Personalidade:** jovem, descolado, social e 100% brasileiro, com foco em comunidade e descoberta.
-- **Identidade visual e marca:** tem forte potencial para um ícone marcante, uma paleta noturna com pontos de luz (por exemplo, tons escuros contrastando com brilho quente/âmbar ou roxo/dourado) e uma linguagem própria para a comunidade.
+> **Por que "Mariposa"?**
+>
+> A escolha do nome buscou fugir do óbvio e construir uma marca própria, memorável e com alma brasileira:
+>
+> - **A metáfora:** assim como mariposas são atraídas pela luz à noite, leitores apaixonados viram a noite atraídos pela luz do abajur ou da tela — sempre rendidos ao clássico *"só mais um capítulo"*.
+> - **Fora da casinha (não literal):** em vez de recorrer a palavras clichês como *livro*, *página*, *estante* ou *resenha*, o nome surpreende, gera curiosidade e provoca um sorriso quando a pessoa entende a referência.
+> - **Personalidade:** jovem, descolado, social e 100% brasileiro, com foco em comunidade e descoberta.
+> - **Identidade visual e marca:** tem forte potencial para um ícone marcante, uma paleta noturna com pontos de luz (tons escuros contrastando com brilho quente/âmbar e roxo suave) e uma linguagem própria para a comunidade.
 
 ---
 
-## Documentação do projeto
+## 📱 Telas do protótipo
 
-- [01 — Visão de Produto](docs/01-visao-produto.md) — proposta de valor, personas, referências (Skoob, Letterboxd, Hardcover, StoryGraph, Literal, Fable, Bookmory) e voz da marca.
-- [02 — Branding e Design System](docs/02-branding-e-design-system.md) — conceito do logotipo, paletas **Meia-Noite** (escura) e **Papel** (clara), tipografia, padrões mobile-first e componentes assinatura.
-- [03 — Funcionalidades e Roadmap](docs/03-funcionalidades-e-roadmap.md) — diário de leitura, Modo Casal / Leitura a Dois sem spoilers, estante virtual com lombadas 3D, estúdio de cards e roadmap em 4 fases.
-- [04 — Importação e Sincronização](docs/04-importacao-e-sincronizacao.md) — Skoob (script assistido + CSV), Goodreads, StoryGraph, Kindle Clippings, Bookmory e sync real via GraphQL do Hardcover.
-- [05 — Arquitetura e Banco de Dados](docs/05-arquitetura-e-banco-de-dados.md) — monorepo preparado para **React Web (PWA) → React Native (Expo)**, API REST e schema **MySQL 8.0** via Prisma.
+Capturas reais do protótipo **React + Vite** em execução (modo mobile-first, temas **Meia-Noite** e **Papel**):
 
-## Ativos de marca (`brand/`)
+<div align="center">
 
-- `brand/logo-mark.svg` — símbolo isolado (mariposa com asas de livro aberto e ponto de luz âmbar)
-- `brand/logo-full-dark.svg` — logotipo horizontal para fundos escuros
-- `brand/logo-full-light.svg` — logotipo horizontal para fundos claros
-- `brand/favicon.svg` — ícone quadrado arredondado para app/PWA/favicon
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/assets/screenshots/home-dark.png" alt="Tela Início — Tema Meia-Noite" width="220" />
+      <br />
+      <sub><b>Início · Meia-Noite</b><br />Check-in em 1 toque, Leitura a Dois sem spoilers e meta anual.</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/screenshots/shelf-spines.png" alt="Perfil Instagramável e Estante 3D" width="220" />
+      <br />
+      <sub><b>Estante 3D · Perfil</b><br />Top 4 favoritos (estilo Letterboxd) e lombadas proporcionais.</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/screenshots/card-studio.png" alt="Estúdio de Cards Compartilháveis" width="220" />
+      <br />
+      <sub><b>Estúdio de Cards</b><br />Exportação PNG em alta resolução para Stories, Feed e X.</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/screenshots/brand-light.png" alt="Brandbook — Tema Papel" width="220" />
+      <br />
+      <sub><b>Marca · Tema Papel</b><br />Logotipos, paleta oficial copiável e sistema tipográfico.</sub>
+    </td>
+  </tr>
+</table>
 
-## Estrutura do repositório
+</div>
+
+---
+
+## 🎨 Identidade visual
+
+O logotipo une a silhueta da **mariposa**, **asas superiores em forma de livro aberto** e uma **gota de luz âmbar** acima do corpo representando o foco do abajur. Ele se adapta automaticamente ao tema claro ou escuro do GitHub:
+
+<div align="center">
+  <br />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/logo-full-dark.svg" />
+    <img src="brand/logo-full-light.svg" alt="Logotipo Mariposa" width="380" />
+  </picture>
+  <br />
+  <br />
+  <img src="brand/palette-strip.svg" alt="Paleta oficial Mariposa" width="100%" />
+</div>
+
+<br />
+
+| Voz tipográfica | Família | Onde brilha |
+| :--- | :--- | :--- |
+| **Editorial & Alma** | `Fraunces` | Wordmark, títulos, lombadas, citações e cards compartilháveis |
+| **Interface & Conforto** | `Plus Jakarta Sans` | Botões, navegação, filtros, resenhas e leitura diária |
+| **Dados & Ritmo** | `JetBrains Mono` | Páginas (`168 / 264`), porcentagens, ISBN e estatísticas |
+
+> Todos os tokens de cor, espaçamento, tipografia e cálculo de lombadas vivem em [`packages/design-tokens`](packages/design-tokens/src/index.ts), prontos para **Web e React Native**.
+
+---
+
+## ✨ Funcionalidades
+
+| Recurso | Como funciona |
+| :--- | :--- |
+| 🪵 **Estante Virtual com Lombadas 3D** | Livros em pé sobre madeira (Nogueira / Carvalho), largura proporcional ao número de páginas, altura variada, fita dourada para favoritos e alternância instantânea para grade de capas. |
+| 📸 **Estúdio de Cards (Letterboxd-style)** | Gera **PNG real via HTML5 Canvas** (sem depender de servidor externo nem sofrer CORS) em **Story 9:16**, **Feed 4:5** e **X 16:9**, com 3 estilos visuais (*Meia-Noite*, *Papel* e *Cor do livro*). |
+| 💞 **Leitura a Dois (Modo Casal)** | Barra comparativa de progresso para ler junto com o par ou amigos — notas marcadas com página ficam **seladas contra spoilers** até os dois chegarem lá. |
+| 📖 **Diário de Leitura sem Atrito** | Check-in rápido (`+15` / `+30 pág.`), slider de progresso, avaliação com **meia-estrela (`0.5`–`5.0`)**, formatos (físico, e-book, audiobook), releituras e DNF sem culpa (*"Larguei"*). |
+| 🔎 **Catálogo Brasileiro (ISBN)** | Estratégia de busca unificada usando **BrasilAPI ISBN** (prefixos `85`/`65`) + **Google Books API** + **Open Library**, com cache local no MySQL e cadastro manual. |
+| 🔄 **Zero Lock-in** | Importação idempotente de outros apps e exportação completa em CSV/JSON em 1 clique. |
+
+---
+
+## 🔄 Importação & sincronização
+
+| Plataforma | API oficial? | Estratégia no Mariposa |
+| :--- | :---: | :--- |
+| **Skoob** | Não | Script assistido local (o usuário roda logado, **sem entregar senha**) + upload CSV |
+| **Goodreads** | Encerrada | Upload do CSV oficial (`Meus Livros → Importar e Exportar`) com limpeza automática de ISBN |
+| **The StoryGraph** | Não pública | Upload do CSV oficial preservando frações de estrelas, humor, ritmo e tags |
+| **Kindle** | Local | Importação do arquivo `My Clippings.txt` (citações e destaques) |
+| **Hardcover** | **Sim (GraphQL)** | Sincronização bidirecional real via token pessoal (`api.hardcover.app/v1/graphql`) |
+
+> O parser CSV funcional já está implementado em [`packages/shared/src/importers.ts`](packages/shared/src/importers.ts) e pode ser testado direto na aba **Importar** do protótipo. Veja os detalhes completos em [`docs/04-importacao-e-sincronizacao.md`](docs/04-importacao-e-sincronizacao.md).
+
+---
+
+## 🗺 Roadmap
+
+| Fase | Status | Entregas principais |
+| :--- | :---: | :--- |
+| **Fase 0 — Fundação & Branding** | ✅ Concluída | Docs completas, logos SVG, design tokens, parser CSV, schema MySQL (Prisma) e protótipo interativo mobile-first. |
+| **Fase 1 — MVP Real (Web PWA + MySQL)** | 🟡 Próxima | API Fastify + Prisma conectada ao `MySQL80` local, auth simples, busca BrasilAPI + Google Books e estante persistida. |
+| **Fase 2 — Social, Casal & Sync** | ⚪ Planejada | Modo Casal completo, importadores no backend, sync GraphQL com Hardcover e retrospectiva anual/mensal. |
+| **Fase 3 — App Nativo (Expo)** | ⚪ Planejada | Reaproveitar `packages/*` no React Native, scanner de código de barras (ISBN), widgets e notificações gentis. |
+
+<details>
+<summary><strong>📂 Ver estrutura do monorepo (Web → React Native)</strong></summary>
 
 ```text
 mariposa/
-├── brand/                     # Logotipos e ícone em SVG
-├── docs/                      # Documentação de produto, design, importação e arquitetura
+├── brand/                         # Logos SVG, ícone, banner e paleta do README
+├── docs/
+│   ├── assets/screenshots/        # Prints reais do protótipo mobile-first
+│   ├── 01-visao-produto.md
+│   ├── 02-branding-e-design-system.md
+│   ├── 03-funcionalidades-e-roadmap.md
+│   ├── 04-importacao-e-sincronizacao.md
+│   └── 05-arquitetura-e-banco-de-dados.md
 ├── packages/
-│   ├── design-tokens/         # Cores, tipografia, espaçamentos e métricas de lombada (Web + RN)
-│   └── shared/                # Tipos de domínio, parser CSV e dados de exemplo (Web + RN)
+│   ├── design-tokens/             # Cores (dark/light), tipografia e cálculo de lombadas
+│   └── shared/                    # Tipos de domínio, parser CSV e catálogo mock
 └── apps/
-    ├── api/                   # Estrutura da API + schema Prisma para MySQL 8.0
-    └── web/                   # Protótipo interativo React + Vite mobile-first (PWA)
+    ├── api/                       # Estrutura backend + schema Prisma para MySQL 8.0
+    └── web/                       # Protótipo React 19 + Vite mobile-first (PWA)
 ```
 
-## Como rodar o protótipo visual
+</details>
+
+---
+
+## 📚 Documentação
+
+| Documento | Conteúdo |
+| :--- | :--- |
+| [01 — Visão de Produto](docs/01-visao-produto.md) | Problema, proposta de valor, personas, referências e tom de voz |
+| [02 — Branding e Design System](docs/02-branding-e-design-system.md) | Logotipo, paletas **Meia-Noite** & **Papel**, tipografia e componentes |
+| [03 — Funcionalidades e Roadmap](docs/03-funcionalidades-e-roadmap.md) | Módulos do app, Modo Casal, estante 3D e plano em 4 fases |
+| [04 — Importação e Sincronização](docs/04-importacao-e-sincronizacao.md) | Skoob, Goodreads, StoryGraph, Kindle, Bookmory e Hardcover |
+| [05 — Arquitetura e Banco de Dados](docs/05-arquitetura-e-banco-de-dados.md) | Monorepo Web → Expo, diagrama ER e setup no **MySQL 8.0** |
+
+---
+
+## 🚀 Como rodar
 
 Pré-requisitos: **Node.js 20+** e **npm**.
 
 ```bash
-npm install
+# 1. Instalar dependências do protótipo
+npm install --workspace=@mariposa/web
+
+# 2. Subir o app mobile-first em modo desenvolvimento
 npm run dev
-```
 
-Para validar TypeScript e gerar o build de produção:
-
-```bash
+# 3. Validar TypeScript e gerar build de produção
 npm run build
 ```
 
-> O banco de dados **MySQL 8.0** já está modelado em `apps/api/prisma/schema.prisma`. Copie `apps/api/.env.example` para `apps/api/.env` com suas credenciais locais quando for iniciar a Fase 1 do backend.
+> **Dica de visualização:** no desktop o app aparece em uma moldura de celular interativa (com botão para expandir ou alternar entre **Meia-Noite** e **Papel**). Você também pode usar `?tab=shelf`, `?tab=brand`, `?theme=light` ou `?studio=1` na URL.
+>
+> **Banco MySQL 8.0:** o schema está pronto em [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma). Quando iniciar a Fase 1, copie `apps/api/.env.example` para `apps/api/.env` com suas credenciais locais.
+
+---
+
+<div align="center">
+  <img src="brand/logo-mark.svg" alt="Ícone Mariposa" width="46" />
+  <br />
+  <sub>Feito sob a luz do abajur — <strong>só mais um capítulo</strong>.</sub>
+</div>
