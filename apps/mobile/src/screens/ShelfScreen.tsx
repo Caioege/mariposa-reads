@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { themes } from '@mariposa/design-tokens';
 import type { ThemeMode } from '@mariposa/design-tokens';
-import type { UserBook, UserProfile } from '@mariposa/shared';
+import type { CustomShelf, UserBook, UserProfile } from '@mariposa/shared';
 import { BookshelfNative } from '../components/BookshelfNative';
 
 interface ShelfScreenProps {
   themeMode: ThemeMode;
   user: UserProfile;
   books: UserBook[];
+  shelves: CustomShelf[];
   onSelectBook: (item: UserBook) => void;
 }
 
@@ -23,17 +24,23 @@ export const ShelfScreen: React.FC<ShelfScreenProps> = ({
   themeMode,
   user,
   books,
+  shelves,
   onSelectBook,
 }) => {
   const palette = themes[themeMode];
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
+  const [filter, setFilter] = useState<string>('all');
 
-  const visible = books.filter((b) => {
-    if (filter === 'favorites') return b.isFavorite;
-    if (filter === 'reading') return b.status === 'reading';
-    if (filter === 'want_to_read') return b.status === 'want_to_read';
-    return true;
-  });
+  const customShelf = shelves.find((s) => `custom:${s.id}` === filter);
+  const visible = customShelf
+    ? customShelf.bookIds
+        .map((id) => books.find((b) => b.id === id))
+        .filter((b): b is UserBook => Boolean(b))
+    : books.filter((b) => {
+        if (filter === 'favorites') return b.isFavorite;
+        if (filter === 'reading') return b.status === 'reading';
+        if (filter === 'want_to_read') return b.status === 'want_to_read';
+        return true;
+      });
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
@@ -60,6 +67,27 @@ export const ShelfScreen: React.FC<ShelfScreenProps> = ({
             >
               <Text style={{ color: active ? '#17120C' : palette.textSecondary, fontWeight: '700', fontSize: 12 }}>
                 {f.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+        {shelves.map((shelf) => {
+          const id = `custom:${shelf.id}`;
+          const active = filter === id;
+          return (
+            <TouchableOpacity
+              key={shelf.id}
+              onPress={() => setFilter(id)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: active ? palette.accentAmber : palette.bgSurface,
+                  borderColor: palette.borderSubtle,
+                },
+              ]}
+            >
+              <Text style={{ color: active ? '#17120C' : palette.textSecondary, fontWeight: '700', fontSize: 12 }}>
+                {shelf.name} ({shelf.bookIds.length})
               </Text>
             </TouchableOpacity>
           );

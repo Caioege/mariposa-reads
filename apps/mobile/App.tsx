@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { themes } from '@mariposa/design-tokens';
 import type { ThemeMode } from '@mariposa/design-tokens';
 import { INITIAL_BUDDY_READ, INITIAL_USER_BOOKS, USER_PROFILE } from '@mariposa/shared';
-import type { BookSearchResult, BuddyRead, UserBook, UserProfile } from '@mariposa/shared';
+import type { BookSearchResult, BuddyRead, CustomShelf, UserBook, UserProfile } from '@mariposa/shared';
 import { addBook, getLibrary, listUsers, updateBook } from './src/lib/api';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ShelfScreen } from './src/screens/ShelfScreen';
@@ -32,6 +32,7 @@ export default function App() {
   const [users, setUsers] = useState<UserProfile[]>([FALLBACK_USER]);
   const [user, setUser] = useState<UserProfile>(FALLBACK_USER);
   const [books, setBooks] = useState<UserBook[]>(INITIAL_USER_BOOKS);
+  const [shelves, setShelves] = useState<CustomShelf[]>([]);
   const [buddyRead, setBuddyRead] = useState<BuddyRead | undefined>(INITIAL_BUDDY_READ);
 
   const palette = themes[themeMode];
@@ -42,6 +43,7 @@ export default function App() {
       if (uList.length > 0) setUsers(uList);
       setUser(lib.user);
       setBooks(lib.books);
+      setShelves(lib.shelves ?? []);
       setBuddyRead(lib.buddyReads[0]);
     } catch {
       // Mantém dados locais quando fora da rede doméstica
@@ -116,6 +118,7 @@ export default function App() {
               themeMode={themeMode}
               user={user}
               books={books}
+              shelves={shelves}
               onSelectBook={(item) =>
                 Alert.alert(item.book.title, `${item.book.author} · ${item.book.pages} páginas`)
               }

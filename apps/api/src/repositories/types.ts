@@ -60,8 +60,14 @@ export interface LibraryRepository {
   deleteNote(noteId: string): Promise<boolean>;
   createShelf(
     userId: string | undefined,
-    input: { name: string; description?: string },
+    input: { name: string; description?: string; isPublic?: boolean; bookIds?: string[] },
   ): Promise<CustomShelf>;
+  updateShelf(
+    userId: string | undefined,
+    shelfId: string,
+    input: { name?: string; description?: string | null; isPublic?: boolean; bookIds?: string[] },
+  ): Promise<CustomShelf | null>;
+  reorderShelves(userId: string | undefined, shelfIds: string[]): Promise<CustomShelf[]>;
   deleteShelf(userId: string | undefined, shelfId: string): Promise<boolean>;
   toggleBookInShelf(shelfId: string, userBookId: string): Promise<CustomShelf | null>;
   createBuddyRead(bookId: string, memberUserIds: string[]): Promise<BuddyRead | null>;

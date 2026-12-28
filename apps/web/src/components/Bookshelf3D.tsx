@@ -7,6 +7,7 @@ import { StarRating } from './StarRating';
 interface Bookshelf3DProps {
   books: UserBook[];
   viewMode: 'spines' | 'covers';
+  singleRow?: boolean;
   onSelectBook: (item: UserBook) => void;
 }
 
@@ -26,6 +27,7 @@ function shortAuthor(author: string): string {
 export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
   books,
   viewMode,
+  singleRow = false,
   onSelectBook,
 }) => {
   if (books.length === 0) {
@@ -84,8 +86,8 @@ export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
     );
   }
 
-  // Divide em prateleiras realistas (~7 livros por ripa)
-  const shelves = chunkBooks(books, 7);
+  // No modo andar único (singleRow), mantém tudo na mesma ripa horizontal rolável
+  const shelves = singleRow ? [books] : chunkBooks(books, 7);
 
   return (
     <div className="shelf-stack">

@@ -6,6 +6,21 @@ const createShelfSchema = z.object({
   userId: z.string().optional(),
   name: z.string().min(1).max(60),
   description: z.string().max(180).optional(),
+  isPublic: z.boolean().optional(),
+  bookIds: z.array(z.string()).max(300).optional(),
+});
+
+const updateShelfSchema = z.object({
+  userId: z.string().optional(),
+  name: z.string().min(1).max(60).optional(),
+  description: z.string().max(180).nullable().optional(),
+  isPublic: z.boolean().optional(),
+  bookIds: z.array(z.string()).max(300).optional(),
+});
+
+const reorderSchema = z.object({
+  userId: z.string().optional(),
+  shelfIds: z.array(z.string().min(1)).max(100),
 });
 
 const toggleSchema = z.object({
@@ -21,8 +36,34 @@ export function registerShelfRoutes(app: FastifyInstance, repo: LibraryRepositor
     const shelf = await repo.createShelf(parsed.data.userId, {
       name: parsed.data.name.trim(),
       description: parsed.data.description?.trim(),
+      isPublic: parsed.data.isPublic,
+      bookIds: parsed.data.bookIds,
     });
     return reply.status(201).send(shelf);
+  });
+
+  app.put('/api/shelves/reorder', async (request, reply) => {
+    const parsed = reorderSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Lista de prateleiras inválida.' });
+    }
+    const shelves = await repo.reorderShelves(parsed.data.userId, parsed.data.shelfIds);
+    return { shelves };
+  });
+
+  app.patch<{ Params: { id: string } }>('/api/shelves/:id', async (request, reply) => {
+    const parsed = updateShelfSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Dados da prateleira inválidos.' });
+    }
+    const updated = await repo.updateShelf(parsed.data.userId, request.params.id, {
+      name: parsed.data.name,
+      description: parsed.data.description,
+      isPublic: parsed.data.isPublic,
+      bookIds: parsed.data.bookIds,
+    });
+    if (!updated) return reply.status(404).send({ error: 'Prateleira não encontrada.' });
+    return updated;
   });
 
   app.delete<{ Params: { id: string }; Querystring: { userId?: string } }>(

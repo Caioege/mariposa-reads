@@ -104,6 +104,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
         name: 'Nacionais',
         slug: 'nacionais',
         description: 'Literatura brasileira que aquece o peito',
+        isPublic: true,
+        sortOrder: 0,
         bookIds: INITIAL_USER_BOOKS.filter((b) => b.customShelves.includes('Nacionais')).map((b) => b.id),
       },
       {
@@ -111,6 +113,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
         name: 'Pra ler juntos',
         slug: 'pra-ler-juntos',
         description: 'Fila compartilhada do casal',
+        isPublic: true,
+        sortOrder: 1,
         bookIds: INITIAL_USER_BOOKS.filter((b) => b.customShelves.includes('Casal')).map((b) => b.id),
       },
     ]);
@@ -288,10 +292,13 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
   async getLibrary(userId?: string): Promise<LibraryResponse> {
     const user = this.resolveUser(userId);
-    const shelves = (this.shelvesByUser.get(user.id) ?? []).map((s) => ({
-      ...s,
-      bookIds: [...s.bookIds],
-    }));
+    const shelves = (this.shelvesByUser.get(user.id) ?? [])
+      .slice()
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((s) => ({
+        ...s,
+        bookIds: [...s.bookIds],
+      }));
     const books = cloneBookList(this.booksByUser.get(user.id) ?? []).map((ub) => ({
       ...ub,
       customShelves: shelves.filter((s) => s.bookIds.includes(ub.id)).map((s) => s.name),
@@ -579,7 +586,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
   async createShelf(
     userId: string | undefined,
-    input: { name: string; description?: string },
+    input: { name: string; description?: string; isPublic?: boolean; bookIds?: string[] },
   ): Promise<CustomShelf> {
     const user = this.resolveUser(userId);
     const list = this.shelvesByUser.get(user.id) ?? [];
@@ -588,11 +595,54 @@ export class MemoryLibraryRepository implements LibraryRepository {
       name: input.name,
       slug: slugify(input.name),
       description: input.description,
-      bookIds: [],
+      isPublic: input.isPublic ?? true,
+      sortOrder: list.length,
+      bookIds: input.bookIds ? [...new Set(input.bookIds)] : [],
     };
     list.push(shelf);
     this.shelvesByUser.set(user.id, list);
-    return shelf;
+    return { ...shelf, bookIds: [...shelf.bookIds] };
+  }
+
+  async updateShelf(
+    userId: string | undefined,
+    shelfId: string,
+    input: { name?: string; description?: string | null; isPublic?: boolean; bookIds?: string[] },
+  ): Promise<CustomShelf | null> {
+    const user = this.resolveUser(userId);
+    const list = this.shelvesByUser.get(user.id) ?? [];
+    const shelf = list.find((s) => s.id === shelfId);
+    if (!shelf) return null;
+
+    if (input.name !== undefined && input.name.trim()) {
+      shelf.name = input.name.trim();
+      shelf.slug = slugify(shelf.name);
+    }
+    if (input.description !== undefined) {
+      shelf.description = input.description ?? undefined;
+    }
+    if (input.isPublic !== undefined) {
+      shelf.isPublic = input.isPublic;
+    }
+    if (input.bookIds !== undefined) {
+      shelf.bookIds = [...new Set(input.bookIds)];
+    }
+    return { ...shelf, bookIds: [...shelf.bookIds] };
+  }
+
+  async reorderShelves(userId: string | undefined, shelfIds: string[]): Promise<CustomShelf[]> {
+    const user = this.resolveUser(userId);
+    const list = this.shelvesByUser.get(user.id) ?? [];
+    shelfIds.forEach((id, idx) => {
+      const match = list.find((s) => s.id === id);
+      if (match) match.sortOrder = idx;
+    });
+    list.sort((a, b) => a.sortOrder - b.sortOrder);
+    list.forEach((s, idx) => {
+      s.sortOrder = idx;
+    });
+    this.shelvesByUser.set(user.id, list);
+    return list.map((s) => ({ ...s, bookIds: [...s.bookIds] }));
   }
 
   async deleteShelf(userId: string | undefined, shelfId: string): Promise<boolean> {

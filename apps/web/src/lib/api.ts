@@ -178,11 +178,40 @@ export async function createShelf(payload: {
   userId?: string;
   name: string;
   description?: string;
+  isPublic?: boolean;
+  bookIds?: string[];
 }): Promise<CustomShelf> {
   return requestJson<CustomShelf>('/api/shelves', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+export async function updateShelf(
+  shelfId: string,
+  payload: {
+    userId?: string;
+    name?: string;
+    description?: string | null;
+    isPublic?: boolean;
+    bookIds?: string[];
+  },
+): Promise<CustomShelf> {
+  return requestJson<CustomShelf>(`/api/shelves/${encodeURIComponent(shelfId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function reorderShelves(
+  userId: string,
+  shelfIds: string[],
+): Promise<CustomShelf[]> {
+  const data = await requestJson<{ shelves: CustomShelf[] }>('/api/shelves/reorder', {
+    method: 'PUT',
+    body: JSON.stringify({ userId, shelfIds }),
+  });
+  return data.shelves;
 }
 
 export async function deleteShelf(shelfId: string, userId?: string): Promise<void> {

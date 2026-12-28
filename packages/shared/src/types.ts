@@ -76,7 +76,9 @@ export interface CustomShelf {
   name: string;
   slug: string;
   description?: string;
-  bookIds: string[]; // userBook IDs
+  isPublic: boolean;
+  sortOrder: number;
+  bookIds: string[]; // userBook IDs na ordem escolhida pelo usuário
 }
 
 export interface UserProfile {

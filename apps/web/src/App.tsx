@@ -24,7 +24,9 @@ import {
   getStoredToken,
   listUsers,
   logReadingSession,
+  reorderShelves,
   toggleBookInShelf,
+  updateShelf,
   updateUserBook,
   updateUserProfile,
 } from './lib/api';
@@ -41,6 +43,7 @@ import { ReadingTimerSheet } from './components/ReadingTimerSheet';
 import { StatsRetrospectiveSheet } from './components/StatsRetrospectiveSheet';
 import { AuthSheet } from './components/AuthSheet';
 import { EditProfileSheet } from './components/EditProfileSheet';
+import { ShelfEditorSheet } from './components/ShelfEditorSheet';
 
 const VALID_TABS: AppTab[] = ['home', 'shelf', 'import', 'brand'];
 
@@ -96,6 +99,8 @@ export const App: React.FC = () => {
   const [statsOpen, setStatsOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [shelfEditorOpen, setShelfEditorOpen] = useState(false);
+  const [editingShelf, setEditingShelf] = useState<CustomShelf | null>(null);
   const [cardStudioBookId, setCardStudioBookId] = useState<string | undefined>(
     initialParams.studio ? INITIAL_USER_BOOKS[0]?.id : undefined,
   );
@@ -243,13 +248,46 @@ export const App: React.FC = () => {
     );
   };
 
-  const handleCreateShelf = async (name: string) => {
+  const handleSaveShelf = async (payload: {
+    id?: string;
+    name: string;
+    description?: string;
+    isPublic: boolean;
+    bookIds: string[];
+  }) => {
     try {
-      await createShelf({ userId: currentUser.id, name });
+      if (payload.id) {
+        await updateShelf(payload.id, {
+          userId: currentUser.id,
+          name: payload.name,
+          description: payload.description ?? null,
+          isPublic: payload.isPublic,
+          bookIds: payload.bookIds,
+        });
+        setToast(`Prateleira “${payload.name}” atualizada!`);
+      } else {
+        await createShelf({
+          userId: currentUser.id,
+          name: payload.name,
+          description: payload.description,
+          isPublic: payload.isPublic,
+          bookIds: payload.bookIds,
+        });
+        setToast(`Prateleira “${payload.name}” criada!`);
+      }
       await refreshLibrary(currentUser.id);
-      setToast(`Prateleira “${name}” criada!`);
     } catch (err) {
-      setToast(err instanceof Error ? err.message : 'Erro ao criar prateleira.');
+      setToast(err instanceof Error ? err.message : 'Erro ao salvar prateleira.');
+    }
+  };
+
+  const handleReorderShelves = async (shelfIds: string[]) => {
+    try {
+      const updated = await reorderShelves(currentUser.id, shelfIds);
+      setShelves(updated);
+      setToast('Ordem das prateleiras salva!');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao reordenar prateleiras.');
     }
   };
 
@@ -387,8 +425,15 @@ export const App: React.FC = () => {
               onOpenSearch={() => setSearchOpen(true)}
               onOpenEditProfile={() => setEditProfileOpen(true)}
               onOpenStats={() => setStatsOpen(true)}
-              onCreateShelf={handleCreateShelf}
-              onDeleteShelf={handleDeleteShelf}
+              onOpenNewShelf={() => {
+                setEditingShelf(null);
+                setShelfEditorOpen(true);
+              }}
+              onEditShelf={(shelf) => {
+                setEditingShelf(shelf);
+                setShelfEditorOpen(true);
+              }}
+              onReorderShelves={handleReorderShelves}
             />
           )}
 
@@ -486,6 +531,19 @@ export const App: React.FC = () => {
             user={currentUser}
             onSave={handleSaveProfile}
             onClose={() => setEditProfileOpen(false)}
+          />
+        )}
+
+        {shelfEditorOpen && (
+          <ShelfEditorSheet
+            shelf={editingShelf}
+            books={books}
+            onSave={handleSaveShelf}
+            onDelete={handleDeleteShelf}
+            onClose={() => {
+              setShelfEditorOpen(false);
+              setEditingShelf(null);
+            }}
           />
         )}
 

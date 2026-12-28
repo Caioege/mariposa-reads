@@ -1,14 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Calendar,
   FolderPlus,
+  Layers,
   LayoutGrid,
   Library,
+  Lock,
   Pencil,
   Plus,
+  SlidersHorizontal,
   Sparkles,
   Star,
-  Trash2,
 } from 'lucide-react';
 import { SHELF_DEFINITIONS } from '@mariposa/shared';
 import type { CustomShelf, UserBook, UserProfile } from '@mariposa/shared';
@@ -24,8 +28,9 @@ interface ProfileShelfTabProps {
   onOpenSearch: () => void;
   onOpenEditProfile: () => void;
   onOpenStats: () => void;
-  onCreateShelf: (name: string) => Promise<void>;
-  onDeleteShelf: (shelfId: string) => Promise<void>;
+  onOpenNewShelf: () => void;
+  onEditShelf: (shelf: CustomShelf) => void;
+  onReorderShelves: (shelfIds: string[]) => Promise<void>;
 }
 
 export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
@@ -37,13 +42,12 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
   onOpenSearch,
   onOpenEditProfile,
   onOpenStats,
-  onCreateShelf,
-  onDeleteShelf,
+  onOpenNewShelf,
+  onEditShelf,
+  onReorderShelves,
 }) => {
-  const [activeFilter, setActiveFilter] = useState<string>('all');
+  const [activeFilter, setActiveFilter] = useState<string>('stacked');
   const [viewMode, setViewMode] = useState<'spines' | 'covers'>('spines');
-  const [showNewShelf, setShowNewShelf] = useState(false);
-  const [newShelfName, setNewShelfName] = useState('');
 
   const top4 = useMemo(
     () =>
@@ -54,11 +58,25 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
     [books],
   );
 
-  const selectedCustomShelf = shelves.find((s) => `custom:${s.id}` === activeFilter) ?? null;
+  const bookMap = useMemo(() => {
+    const map = new Map<string, UserBook>();
+    books.forEach((b) => map.set(b.id, b));
+    return map;
+  }, [books]);
+
+  const orderedCustomShelves = useMemo(
+    () => shelves.slice().sort((a, b) => a.sortOrder - b.sortOrder),
+    [shelves],
+  );
+
+  const selectedCustomShelf =
+    orderedCustomShelves.find((s) => `custom:${s.id}` === activeFilter) ?? null;
 
   const filteredBooks = useMemo(() => {
     if (selectedCustomShelf) {
-      return books.filter((b) => selectedCustomShelf.bookIds.includes(b.id));
+      return selectedCustomShelf.bookIds
+        .map((id) => bookMap.get(id))
+        .filter((b): b is UserBook => Boolean(b));
     }
     switch (activeFilter) {
       case 'favorites':
@@ -72,7 +90,32 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
       default:
         return books;
     }
-  }, [books, activeFilter, selectedCustomShelf]);
+  }, [books, bookMap, activeFilter, selectedCustomShelf]);
+
+  const predefinedRows = useMemo(
+    () =>
+      [
+        {
+          id: 'reading',
+          name: 'Lendo agora',
+          desc: 'Na mesa de cabeceira',
+          items: books.filter((b) => b.status === 'reading'),
+        },
+        {
+          id: 'favorites',
+          name: 'Favoritos',
+          desc: 'Os intocáveis',
+          items: books.filter((b) => b.isFavorite),
+        },
+        {
+          id: 'want_to_read',
+          name: 'Fila / TBR',
+          desc: 'Próximas noites',
+          items: books.filter((b) => b.status === 'want_to_read'),
+        },
+      ].filter((row) => row.items.length > 0),
+    [books],
+  );
 
   const readTotal = books.filter((b) => b.status === 'read').length;
   const pagesTotal = books.reduce(
@@ -80,13 +123,13 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
     0,
   );
 
-  const handleAddShelf = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = newShelfName.trim();
-    if (!clean) return;
-    await onCreateShelf(clean);
-    setNewShelfName('');
-    setShowNewShelf(false);
+  const moveShelfOrder = async (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= orderedCustomShelves.length) return;
+    const ids = orderedCustomShelves.map((s) => s.id);
+    const [moved] = ids.splice(index, 1);
+    ids.splice(target, 0, moved);
+    await onReorderShelves(ids);
   };
 
   return (
@@ -215,96 +258,83 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
         </>
       )}
 
-      {/* Estante Virtual */}
+      {/* Estante Virtual header */}
       <div className="section-header" style={{ marginTop: 24 }}>
         <div>
           <h2 className="section-title">Estante Virtual</h2>
           <span className="section-subtitle">
-            {filteredBooks.length} livros • toque numa lombada
+            {activeFilter === 'stacked'
+              ? `${orderedCustomShelves.length} personalizada(s) · ${predefinedRows.length} padrão`
+              : `${filteredBooks.length} livros · toque numa lombada`}
           </span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
             type="button"
-            className="icon-btn"
-            style={{ width: 32, height: 32 }}
-            onClick={() => setShowNewShelf((v) => !v)}
-            title="Nova prateleira customizada"
+            className="btn-secondary"
+            style={{ padding: '5px 10px', minHeight: 32, fontSize: 11.5 }}
+            onClick={onOpenNewShelf}
           >
-            <FolderPlus size={15} color="var(--accent-amber)" />
+            <FolderPlus size={14} color="var(--accent-amber)" />
+            Nova
           </button>
-          <div
-            style={{
-              display: 'inline-flex',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 999,
-              padding: 3,
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('spines')}
-              aria-label="Ver lombadas"
+          {activeFilter !== 'stacked' && (
+            <div
               style={{
-                border: 'none',
-                borderRadius: 999,
-                padding: '5px 9px',
-                background: viewMode === 'spines' ? 'var(--accent-amber)' : 'transparent',
-                color: viewMode === 'spines' ? 'var(--accent-amber-contrast)' : 'var(--text-muted)',
                 display: 'inline-flex',
-                alignItems: 'center',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 999,
+                padding: 3,
               }}
             >
-              <Library size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('covers')}
-              aria-label="Ver capas"
-              style={{
-                border: 'none',
-                borderRadius: 999,
-                padding: '5px 9px',
-                background: viewMode === 'covers' ? 'var(--accent-amber)' : 'transparent',
-                color: viewMode === 'covers' ? 'var(--accent-amber-contrast)' : 'var(--text-muted)',
-                display: 'inline-flex',
-                alignItems: 'center',
-              }}
-            >
-              <LayoutGrid size={15} />
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => setViewMode('spines')}
+                aria-label="Ver lombadas"
+                style={{
+                  border: 'none',
+                  borderRadius: 999,
+                  padding: '5px 9px',
+                  background: viewMode === 'spines' ? 'var(--accent-amber)' : 'transparent',
+                  color: viewMode === 'spines' ? 'var(--accent-amber-contrast)' : 'var(--text-muted)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                <Library size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('covers')}
+                aria-label="Ver capas"
+                style={{
+                  border: 'none',
+                  borderRadius: 999,
+                  padding: '5px 9px',
+                  background: viewMode === 'covers' ? 'var(--accent-amber)' : 'transparent',
+                  color: viewMode === 'covers' ? 'var(--accent-amber-contrast)' : 'var(--text-muted)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                <LayoutGrid size={15} />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {showNewShelf && (
-        <form
-          onSubmit={handleAddShelf}
-          style={{ display: 'flex', gap: 6, marginBottom: 10 }}
+      {/* Filter chips */}
+      <div className="chip-row" style={{ marginBottom: 8 }}>
+        <button
+          type="button"
+          className={`chip ${activeFilter === 'stacked' ? 'active' : ''}`}
+          onClick={() => setActiveFilter('stacked')}
         >
-          <input
-            type="text"
-            value={newShelfName}
-            onChange={(e) => setNewShelfName(e.target.value)}
-            placeholder="Nome da prateleira (ex: Sci-Fi, Favoritos do Ano)"
-            style={{
-              flex: 1,
-              padding: '8px 12px',
-              borderRadius: 12,
-              border: '1px solid var(--border-strong)',
-              background: 'var(--bg-elevated)',
-              fontSize: 12.5,
-            }}
-          />
-          <button type="submit" className="btn-primary" style={{ minHeight: 36, fontSize: 12 }}>
-            Criar
-          </button>
-        </form>
-      )}
-
-      <div className="chip-row" style={{ marginBottom: 4 }}>
+          <Layers size={12} /> Andares
+        </button>
         {SHELF_DEFINITIONS.map((shelf) => (
           <button
             key={shelf.id}
@@ -315,40 +345,180 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
             {shelf.name}
           </button>
         ))}
-        {shelves.map((shelf) => (
+        {orderedCustomShelves.map((shelf) => (
           <button
             key={shelf.id}
             type="button"
             className={`chip ${activeFilter === `custom:${shelf.id}` ? 'active' : ''}`}
             onClick={() => setActiveFilter(`custom:${shelf.id}`)}
           >
+            {!shelf.isPublic && <Lock size={11} />}
             {shelf.name} ({shelf.bookIds.length})
           </button>
         ))}
       </div>
 
-      {selectedCustomShelf && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, fontSize: 11.5, color: 'var(--text-muted)' }}>
-          <span>Prateleira customizada · adicione livros tocando na lombada</span>
+      {activeFilter === 'stacked' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {/* Custom shelves first (user-curated floors!) */}
+          {orderedCustomShelves.map((shelf, idx) => {
+            const shelfBooks = shelf.bookIds
+              .map((id) => bookMap.get(id))
+              .filter((b): b is UserBook => Boolean(b));
+
+            return (
+              <section key={shelf.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span className="serif" style={{ fontSize: 16, fontWeight: 600 }}>
+                        {shelf.name}
+                      </span>
+                      {!shelf.isPublic && (
+                        <span className="tag-badge" style={{ fontSize: 10 }}>
+                          <Lock size={10} /> Privada
+                        </span>
+                      )}
+                      <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                        {shelfBooks.length}
+                      </span>
+                    </div>
+                    {shelf.description && (
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        {shelf.description}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      style={{ width: 28, height: 28 }}
+                      disabled={idx === 0}
+                      onClick={() => moveShelfOrder(idx, -1)}
+                      title="Subir andar"
+                    >
+                      <ArrowUp size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      style={{ width: 28, height: 28 }}
+                      disabled={idx === orderedCustomShelves.length - 1}
+                      onClick={() => moveShelfOrder(idx, 1)}
+                      title="Descer andar"
+                    >
+                      <ArrowDown size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: '4px 9px', minHeight: 28, fontSize: 11 }}
+                      onClick={() => onEditShelf(shelf)}
+                    >
+                      <SlidersHorizontal size={12} /> Organizar
+                    </button>
+                  </div>
+                </div>
+
+                {shelfBooks.length > 0 ? (
+                  <Bookshelf3D
+                    books={shelfBooks}
+                    viewMode="spines"
+                    singleRow
+                    onSelectBook={onSelectBook}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onEditShelf(shelf)}
+                    style={{
+                      width: '100%',
+                      marginTop: 8,
+                      padding: '16px 12px',
+                      borderRadius: 14,
+                      border: '1px dashed var(--border-strong)',
+                      background: 'var(--bg-surface)',
+                      color: 'var(--text-secondary)',
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Prateleira vazia — toque para adicionar livros
+                  </button>
+                )}
+              </section>
+            );
+          })}
+
+          {/* Predefined shelves */}
+          {predefinedRows.map((row) => (
+            <section key={row.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+                <div>
+                  <span className="serif" style={{ fontSize: 16, fontWeight: 600 }}>
+                    {row.name}
+                  </span>{' '}
+                  <span className="tag-badge" style={{ fontSize: 10, marginLeft: 4 }}>
+                    Padrão
+                  </span>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{row.desc}</div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  style={{ fontSize: 11.5 }}
+                  onClick={() => setActiveFilter(row.id)}
+                >
+                  Ver tudo ({row.items.length})
+                </button>
+              </div>
+              <Bookshelf3D
+                books={row.items}
+                viewMode="spines"
+                singleRow
+                onSelectBook={onSelectBook}
+              />
+            </section>
+          ))}
+
+          {/* CTA create another */}
           <button
             type="button"
-            className="btn-ghost"
-            style={{ color: 'var(--accent-terracotta)', fontSize: 11 }}
-            onClick={async () => {
-              await onDeleteShelf(selectedCustomShelf.id);
-              setActiveFilter('all');
-            }}
+            className="btn-secondary"
+            style={{ width: '100%', borderStyle: 'dashed', minHeight: 42 }}
+            onClick={onOpenNewShelf}
           >
-            <Trash2 size={12} /> Apagar
+            <FolderPlus size={15} color="var(--accent-amber)" />
+            Criar nova prateleira personalizada
           </button>
         </div>
-      )}
+      ) : (
+        <>
+          {selectedCustomShelf && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, fontSize: 12 }}>
+              <span style={{ color: 'var(--text-secondary)' }}>
+                {selectedCustomShelf.description || 'Prateleira personalizada'}
+              </span>
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ padding: '4px 10px', minHeight: 28, fontSize: 11.5 }}
+                onClick={() => onEditShelf(selectedCustomShelf)}
+              >
+                <SlidersHorizontal size={12} /> Organizar / + Livros
+              </button>
+            </div>
+          )}
 
-      <Bookshelf3D
-        books={filteredBooks}
-        viewMode={viewMode}
-        onSelectBook={onSelectBook}
-      />
+          <Bookshelf3D
+            books={filteredBooks}
+            viewMode={viewMode}
+            onSelectBook={onSelectBook}
+          />
+        </>
+      )}
     </div>
   );
 };

@@ -346,7 +346,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
       }),
       this.prisma.shelf.findMany({
         where: { userId: user.id },
-        include: { items: true },
+        include: { items: { orderBy: { position: 'asc' } } },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       }),
       this.prisma.buddyRead.findMany({
@@ -364,6 +364,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
       name: s.name,
       slug: s.slug,
       description: s.description ?? undefined,
+      isPublic: s.isPublic,
+      sortOrder: s.sortOrder,
       bookIds: s.items.map((it) => it.userBookId),
     }));
 
@@ -697,7 +699,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
 
   async createShelf(
     userId: string | undefined,
-    input: { name: string; description?: string },
+    input: { name: string; description?: string; isPublic?: boolean; bookIds?: string[] },
   ): Promise<CustomShelf> {
     const user = await this.resolveUserRecord(userId);
     const baseSlug = slugify(input.name);
@@ -706,6 +708,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
     });
     const slug = existing ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
     const count = await this.prisma.shelf.count({ where: { userId: user.id } });
+    const uniqueBookIds = input.bookIds ? [...new Set(input.bookIds)] : [];
 
     const created = await this.prisma.shelf.create({
       data: {
@@ -713,8 +716,17 @@ export class PrismaLibraryRepository implements LibraryRepository {
         name: input.name,
         slug,
         description: input.description ?? null,
+        isPublic: input.isPublic ?? true,
         sortOrder: count,
+        ...(uniqueBookIds.length > 0
+          ? {
+              items: {
+                create: uniqueBookIds.map((userBookId, position) => ({ userBookId, position })),
+              },
+            }
+          : {}),
       },
+      include: { items: { orderBy: { position: 'asc' } } },
     });
 
     return {
@@ -722,8 +734,83 @@ export class PrismaLibraryRepository implements LibraryRepository {
       name: created.name,
       slug: created.slug,
       description: created.description ?? undefined,
-      bookIds: [],
+      isPublic: created.isPublic,
+      sortOrder: created.sortOrder,
+      bookIds: created.items.map((it) => it.userBookId),
     };
+  }
+
+  async updateShelf(
+    _userId: string | undefined,
+    shelfId: string,
+    input: { name?: string; description?: string | null; isPublic?: boolean; bookIds?: string[] },
+  ): Promise<CustomShelf | null> {
+    const existing = await this.prisma.shelf.findUnique({ where: { id: shelfId } });
+    if (!existing) return null;
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (input.bookIds !== undefined) {
+        const uniqueBookIds = [...new Set(input.bookIds)];
+        await tx.shelfItem.deleteMany({ where: { shelfId } });
+        if (uniqueBookIds.length > 0) {
+          await tx.shelfItem.createMany({
+            data: uniqueBookIds.map((userBookId, position) => ({
+              shelfId,
+              userBookId,
+              position,
+            })),
+          });
+        }
+      }
+
+      return tx.shelf.update({
+        where: { id: shelfId },
+        data: {
+          name: input.name?.trim() ? input.name.trim() : undefined,
+          description: input.description !== undefined ? input.description : undefined,
+          isPublic: input.isPublic !== undefined ? input.isPublic : undefined,
+        },
+        include: { items: { orderBy: { position: 'asc' } } },
+      });
+    });
+
+    return {
+      id: updated.id,
+      name: updated.name,
+      slug: updated.slug,
+      description: updated.description ?? undefined,
+      isPublic: updated.isPublic,
+      sortOrder: updated.sortOrder,
+      bookIds: updated.items.map((it) => it.userBookId),
+    };
+  }
+
+  async reorderShelves(userId: string | undefined, shelfIds: string[]): Promise<CustomShelf[]> {
+    const user = await this.resolveUserRecord(userId);
+    await this.prisma.$transaction(
+      shelfIds.map((id, sortOrder) =>
+        this.prisma.shelf.updateMany({
+          where: { id, userId: user.id },
+          data: { sortOrder },
+        }),
+      ),
+    );
+
+    const rows = await this.prisma.shelf.findMany({
+      where: { userId: user.id },
+      include: { items: { orderBy: { position: 'asc' } } },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    return rows.map((s) => ({
+      id: s.id,
+      name: s.name,
+      slug: s.slug,
+      description: s.description ?? undefined,
+      isPublic: s.isPublic,
+      sortOrder: s.sortOrder,
+      bookIds: s.items.map((it) => it.userBookId),
+    }));
   }
 
   async deleteShelf(_userId: string | undefined, shelfId: string): Promise<boolean> {
@@ -738,7 +825,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
   async toggleBookInShelf(shelfId: string, userBookId: string): Promise<CustomShelf | null> {
     const shelf = await this.prisma.shelf.findUnique({
       where: { id: shelfId },
-      include: { items: true },
+      include: { items: { orderBy: { position: 'asc' } } },
     });
     if (!shelf) return null;
 
@@ -753,7 +840,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
 
     const updated = await this.prisma.shelf.findUnique({
       where: { id: shelfId },
-      include: { items: true },
+      include: { items: { orderBy: { position: 'asc' } } },
     });
     if (!updated) return null;
 
@@ -762,6 +849,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
       name: updated.name,
       slug: updated.slug,
       description: updated.description ?? undefined,
+      isPublic: updated.isPublic,
+      sortOrder: updated.sortOrder,
       bookIds: updated.items.map((it) => it.userBookId),
     };
   }
