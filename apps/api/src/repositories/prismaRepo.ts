@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import type {
   BookFormat as PrismaBookFormat,
   ImportSource as PrismaImportSource,
+  OAuthProvider as PrismaOAuthProvider,
   PrismaClient,
   ReadingStatus as PrismaReadingStatus,
 } from '@prisma/client';
@@ -30,7 +32,13 @@ import type {
   UserProfile,
 } from '@mariposa/shared';
 import { hashPassword, verifyPassword } from '../lib/auth';
-import type { AddNoteInput, CreateUserInput, LibraryRepository, LogSessionInput } from './types';
+import type {
+  AddNoteInput,
+  CreateUserInput,
+  LibraryRepository,
+  LogSessionInput,
+  UpsertOAuthUserInput,
+} from './types';
 
 const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
@@ -312,6 +320,82 @@ export class PrismaLibraryRepository implements LibraryRepository {
         yearlyGoal: input.yearlyGoal ?? 24,
       },
     });
+    return mapPrismaUser(created);
+  }
+
+  async upsertOAuthUser(input: UpsertOAuthUserInput): Promise<UserProfile> {
+    const provider: PrismaOAuthProvider = input.provider === 'apple' ? 'APPLE' : 'GOOGLE';
+
+    const existingLink = await this.prisma.authAccount.findUnique({
+      where: {
+        provider_providerAccountId: {
+          provider,
+          providerAccountId: input.providerAccountId,
+        },
+      },
+      include: { user: true },
+    });
+
+    if (existingLink) {
+      return mapPrismaUser(existingLink.user);
+    }
+
+    if (input.email) {
+      const existingByEmail = await this.prisma.user.findUnique({
+        where: { email: input.email },
+      });
+      if (existingByEmail) {
+        await this.prisma.authAccount.create({
+          data: {
+            userId: existingByEmail.id,
+            provider,
+            providerAccountId: input.providerAccountId,
+            email: input.email,
+          },
+        });
+        return mapPrismaUser(existingByEmail);
+      }
+    }
+
+    const baseName =
+      input.name?.trim() || (input.provider === 'apple' ? 'Leitor Apple' : 'Leitor Google');
+    const cleanSlug =
+      baseName
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '.')
+        .replace(/^\.|\.$/g, '') || 'leitor';
+    let handle = `@${cleanSlug}`;
+    const handleTaken = await this.prisma.user.findUnique({ where: { handle } });
+    if (handleTaken) {
+      handle = `@${cleanSlug}.${Math.floor(Math.random() * 9000 + 1000)}`;
+    }
+
+    const email =
+      input.email ||
+      `${input.provider}.${crypto.createHash('sha1').update(input.providerAccountId).digest('hex').slice(0, 12)}@mariposa.local`;
+
+    const randomPassword = crypto.randomBytes(24).toString('hex');
+    const created = await this.prisma.user.create({
+      data: {
+        name: baseName,
+        handle,
+        email,
+        avatarUrl: input.avatarUrl ?? null,
+        passwordHash: hashPassword(randomPassword),
+        bio: `Chegou no Mariposa via ${input.provider === 'apple' ? 'Apple' : 'Google'}.`,
+        yearlyGoal: 24,
+        authAccounts: {
+          create: {
+            provider,
+            providerAccountId: input.providerAccountId,
+            email: input.email ?? null,
+          },
+        },
+      },
+    });
+
     return mapPrismaUser(created);
   }
 

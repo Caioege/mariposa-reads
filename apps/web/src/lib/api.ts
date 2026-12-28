@@ -8,6 +8,7 @@ import type {
   HardcoverStatus,
   ImportResultSummary,
   LibraryResponse,
+  OAuthProvidersConfig,
   ReadingNote,
   ReadingStatsResponse,
   UpdateUserBookPayload,
@@ -102,6 +103,32 @@ export async function register(payload: {
 export async function getMe(): Promise<UserProfile> {
   const data = await requestJson<{ user: UserProfile }>('/api/auth/me');
   return data.user;
+}
+
+export async function getOAuthProviders(): Promise<OAuthProvidersConfig> {
+  return requestJson<OAuthProvidersConfig>('/api/auth/providers');
+}
+
+export async function loginWithGoogle(idToken: string): Promise<AuthResponse> {
+  const res = await requestJson<AuthResponse>('/api/auth/oauth/google', {
+    method: 'POST',
+    body: JSON.stringify({ idToken }),
+  });
+  setStoredToken(res.token);
+  return res;
+}
+
+export async function loginWithApple(payload: {
+  idToken: string;
+  name?: string;
+  email?: string;
+}): Promise<AuthResponse> {
+  const res = await requestJson<AuthResponse>('/api/auth/oauth/apple', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  setStoredToken(res.token);
+  return res;
 }
 
 export async function listUsers(): Promise<UserProfile[]> {

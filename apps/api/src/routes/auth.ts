@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { OAuthProvidersConfig } from '@mariposa/shared';
 import { signAuthToken, verifyAuthToken } from '../lib/auth';
+import { verifyAppleIdToken, verifyGoogleIdToken } from '../lib/oauth';
 import type { LibraryRepository } from '../repositories/types';
 
 const loginSchema = z.object({
@@ -16,7 +18,26 @@ const registerSchema = z.object({
   yearlyGoal: z.number().int().min(1).max(500).optional(),
 });
 
+const googleOAuthSchema = z.object({
+  idToken: z.string().min(20),
+});
+
+const appleOAuthSchema = z.object({
+  idToken: z.string().min(20),
+  name: z.string().max(120).optional(),
+  email: z.string().email().optional(),
+});
+
 export function registerAuthRoutes(app: FastifyInstance, repo: LibraryRepository) {
+  app.get('/api/auth/providers', async (): Promise<OAuthProvidersConfig> => {
+    const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() || undefined;
+    const appleClientId = process.env.APPLE_CLIENT_ID?.trim() || undefined;
+    return {
+      google: { enabled: Boolean(googleClientId), clientId: googleClientId },
+      apple: { enabled: Boolean(appleClientId), clientId: appleClientId },
+    };
+  });
+
   app.post('/api/auth/login', async (request, reply) => {
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -44,6 +65,55 @@ export function registerAuthRoutes(app: FastifyInstance, repo: LibraryRepository
     } catch (err) {
       return reply.status(409).send({
         error: err instanceof Error ? err.message : 'E-mail ou @handle já cadastrado.',
+      });
+    }
+  });
+
+  app.post('/api/auth/oauth/google', async (request, reply) => {
+    const parsed = googleOAuthSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'idToken do Google ausente ou inválido.' });
+    }
+    try {
+      const profile = await verifyGoogleIdToken(parsed.data.idToken);
+      const user = await repo.upsertOAuthUser({
+        provider: 'google',
+        providerAccountId: profile.sub,
+        email: profile.email,
+        name: profile.name,
+        avatarUrl: profile.picture,
+      });
+      const token = signAuthToken(user.id);
+      return { token, user };
+    } catch (err) {
+      return reply.status(401).send({
+        error: err instanceof Error ? err.message : 'Falha na verificação do token Google.',
+      });
+    }
+  });
+
+  app.post('/api/auth/oauth/apple', async (request, reply) => {
+    const parsed = appleOAuthSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'idToken da Apple ausente ou inválido.' });
+    }
+    try {
+      const profile = await verifyAppleIdToken(
+        parsed.data.idToken,
+        parsed.data.name,
+        parsed.data.email,
+      );
+      const user = await repo.upsertOAuthUser({
+        provider: 'apple',
+        providerAccountId: profile.sub,
+        email: profile.email,
+        name: profile.name,
+      });
+      const token = signAuthToken(user.id);
+      return { token, user };
+    } catch (err) {
+      return reply.status(401).send({
+        error: err instanceof Error ? err.message : 'Falha na verificação do token Apple.',
       });
     }
   });

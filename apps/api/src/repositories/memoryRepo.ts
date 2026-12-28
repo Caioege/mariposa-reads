@@ -24,7 +24,13 @@ import type {
   UserProfile,
 } from '@mariposa/shared';
 import { hashPassword, verifyPassword } from '../lib/auth';
-import type { AddNoteInput, CreateUserInput, LibraryRepository, LogSessionInput } from './types';
+import type {
+  AddNoteInput,
+  CreateUserInput,
+  LibraryRepository,
+  LogSessionInput,
+  UpsertOAuthUserInput,
+} from './types';
 
 const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
@@ -86,6 +92,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
   ];
 
   private passwordHashes = new Map<string, string>();
+  private oauthLinks = new Map<string, string>(); // `${provider}:${accountId}` -> userId
   private booksByUser = new Map<string, UserBook[]>();
   private catalogCache = new Map<string, BookSearchResult>();
   private shelvesByUser = new Map<string, CustomShelf[]>();
@@ -250,6 +257,41 @@ export class MemoryLibraryRepository implements LibraryRepository {
     }
     const created = await this.createUser(input);
     this.passwordHashes.set(created.id, hashPassword(input.password));
+    return created;
+  }
+
+  async upsertOAuthUser(input: UpsertOAuthUserInput): Promise<UserProfile> {
+    const linkKey = `${input.provider}:${input.providerAccountId}`;
+    const linkedId = this.oauthLinks.get(linkKey);
+    if (linkedId) {
+      const existing = await this.getUserById(linkedId);
+      if (existing) return existing;
+    }
+
+    if (input.email) {
+      const byEmail = this.users.find(
+        (u) => (u.email ?? '').toLowerCase() === input.email!.toLowerCase(),
+      );
+      if (byEmail) {
+        this.oauthLinks.set(linkKey, byEmail.id);
+        return { ...byEmail };
+      }
+    }
+
+    const baseName = input.name?.trim() || (input.provider === 'apple' ? 'Leitor Apple' : 'Leitor Google');
+    const slugBase = baseName
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '.')
+      .replace(/^\.|\.$/g, '') || 'leitor';
+    const created = await this.createUser({
+      name: baseName,
+      handle: `@${slugBase}.${Math.floor(Math.random() * 900 + 100)}`,
+      email: input.email || `${input.provider}.${input.providerAccountId.slice(0, 12)}@mariposa.local`,
+      bio: `Chegou no Mariposa via ${input.provider === 'apple' ? 'Apple' : 'Google'}.`,
+    });
+    this.oauthLinks.set(linkKey, created.id);
     return created;
   }
 

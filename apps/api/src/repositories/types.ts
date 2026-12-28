@@ -40,12 +40,21 @@ export interface LogSessionInput {
   note?: string;
 }
 
+export interface UpsertOAuthUserInput {
+  provider: 'google' | 'apple';
+  providerAccountId: string;
+  email?: string;
+  name?: string;
+  avatarUrl?: string;
+}
+
 export interface LibraryRepository {
   readonly kind: 'mysql' | 'memory';
   listUsers(): Promise<UserProfile[]>;
   getUserById(id: string): Promise<UserProfile | null>;
   authenticateUser(identifier: string, password: string): Promise<UserProfile | null>;
   registerUser(input: CreateUserInput & { password: string }): Promise<UserProfile>;
+  upsertOAuthUser(input: UpsertOAuthUserInput): Promise<UserProfile>;
   createUser(input: CreateUserInput): Promise<UserProfile>;
   updateUser(
     id: string,

@@ -99,6 +99,11 @@ export interface AuthResponse {
   user: UserProfile;
 }
 
+export interface OAuthProvidersConfig {
+  google: { enabled: boolean; clientId?: string };
+  apple: { enabled: boolean; clientId?: string };
+}
+
 export interface BuddyReadMember {
   id: string;
   name: string;

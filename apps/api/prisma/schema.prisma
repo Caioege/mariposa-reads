@@ -41,6 +41,11 @@ enum ExternalProvider {
   HARDCOVER
 }
 
+enum OAuthProvider {
+  GOOGLE
+  APPLE
+}
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -61,6 +66,21 @@ model User {
   buddyReadMembers    BuddyReadMember[]
   importJobs          ImportJob[]
   externalConnections ExternalConnection[]
+  authAccounts        AuthAccount[]
+}
+
+model AuthAccount {
+  id                String        @id @default(cuid())
+  userId            String
+  provider          OAuthProvider
+  providerAccountId String        @db.VarChar(191)
+  email             String?
+  createdAt         DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Book {
