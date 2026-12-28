@@ -1,11 +1,13 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { buildMatchHash, INITIAL_USER_BOOKS } from '@mariposa/shared';
+import { hashPassword } from '../src/lib/auth';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('🦋 Populando banco MySQL do Mariposa...');
+  const defaultHash = hashPassword('mariposa123');
 
   const caio = await prisma.user.upsert({
     where: { handle: '@caio.mariposa' },
@@ -14,12 +16,15 @@ async function main() {
       name: 'Caio',
       handle: '@caio.mariposa',
       email: 'caio@mariposa.local',
-      passwordHash: 'local-only',
+      passwordHash: defaultHash,
       bio: 'Lendo de madrugada sob o abajur. Nacionais, ficção especulativa e releituras a dois.',
       yearlyGoal: 24,
       shelfTheme: 'walnut',
     },
   });
+  if (caio.passwordHash === 'local-only') {
+    await prisma.user.update({ where: { id: caio.id }, data: { passwordHash: defaultHash } });
+  }
 
   const ana = await prisma.user.upsert({
     where: { handle: '@ana.leituras' },
@@ -28,12 +33,15 @@ async function main() {
       name: 'Ana',
       handle: '@ana.leituras',
       email: 'ana@mariposa.local',
-      passwordHash: 'local-only',
+      passwordHash: defaultHash,
       bio: 'Café quente, post-its coloridos e romances que ficam ecoando por semanas.',
       yearlyGoal: 30,
       shelfTheme: 'walnut',
     },
   });
+  if (ana.passwordHash === 'local-only') {
+    await prisma.user.update({ where: { id: ana.id }, data: { passwordHash: defaultHash } });
+  }
 
   const statusMap = {
     want_to_read: 'WANT_TO_READ',
@@ -49,6 +57,8 @@ async function main() {
   } as const;
 
   let tortoBookId = '';
+  const nacionaisUbIds: string[] = [];
+  const casalUbIds: string[] = [];
 
   for (const item of INITIAL_USER_BOOKS) {
     const b = item.book;
@@ -96,6 +106,9 @@ async function main() {
       },
     });
 
+    if (item.customShelves.includes('Nacionais')) nacionaisUbIds.push(caioUb.id);
+    if (item.customShelves.includes('Casal')) casalUbIds.push(caioUb.id);
+
     if (item.notes.length > 0) {
       const existingNotes = await prisma.readingNote.count({ where: { userBookId: caioUb.id } });
       if (existingNotes === 0) {
@@ -112,7 +125,46 @@ async function main() {
     }
   }
 
-  // Buddy Read Torto Arado (Caio & Ana) com notas seladas anti-spoiler
+  // Prateleiras customizadas iniciais
+  const shelfNacionais = await prisma.shelf.upsert({
+    where: { userId_slug: { userId: caio.id, slug: 'nacionais' } },
+    update: {},
+    create: {
+      userId: caio.id,
+      name: 'Nacionais',
+      slug: 'nacionais',
+      description: 'Literatura brasileira que aquece o peito',
+      sortOrder: 0,
+    },
+  });
+  for (let i = 0; i < nacionaisUbIds.length; i += 1) {
+    await prisma.shelfItem.upsert({
+      where: { shelfId_userBookId: { shelfId: shelfNacionais.id, userBookId: nacionaisUbIds[i] } },
+      update: {},
+      create: { shelfId: shelfNacionais.id, userBookId: nacionaisUbIds[i], position: i },
+    });
+  }
+
+  const shelfCasal = await prisma.shelf.upsert({
+    where: { userId_slug: { userId: caio.id, slug: 'pra-ler-juntos' } },
+    update: {},
+    create: {
+      userId: caio.id,
+      name: 'Pra ler juntos',
+      slug: 'pra-ler-juntos',
+      description: 'Fila compartilhada do casal',
+      sortOrder: 1,
+    },
+  });
+  for (let i = 0; i < casalUbIds.length; i += 1) {
+    await prisma.shelfItem.upsert({
+      where: { shelfId_userBookId: { shelfId: shelfCasal.id, userBookId: casalUbIds[i] } },
+      update: {},
+      create: { shelfId: shelfCasal.id, userBookId: casalUbIds[i], position: i },
+    });
+  }
+
+  // Buddy Read Torto Arado (Caio & Ana)
   if (tortoBookId) {
     const anaUb = await prisma.userBook.upsert({
       where: { userId_bookId: { userId: ana.id, bookId: tortoBookId } },
@@ -168,7 +220,7 @@ async function main() {
     });
   }
 
-  console.log('✅ Seed concluído com sucesso (Caio, Ana, 14 livros e Leitura a Dois).');
+  console.log('✅ Seed concluído (senhas scrypt, prateleiras customizadas, 14 livros e Leitura a Dois).');
 }
 
 main()

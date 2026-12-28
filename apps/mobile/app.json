@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Mariposa",
+    "slug": "mariposa",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0F0D14",
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "O Mariposa usa a câmera para escanear o código de barras (ISBN) dos seus livros."
+      }
+    },
+    "android": {
+      "permissions": ["CAMERA"],
+      "backgroundColor": "#0F0D14"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Mariposa usa a câmera para escanear o código de barras (ISBN) dos seus livros."
+        }
+      ]
+    ]
+  }
+}

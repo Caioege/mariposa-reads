@@ -82,3 +82,21 @@
   --nav-bg: rgba(255, 252, 247, 0.92);
   --card-shadow: 0 10px 24px rgba(56, 40, 24, 0.08);
 }
+
+[data-shelf='walnut'] {
+  --bg-shelf-top: #3b2d24;
+  --bg-shelf-edge: #261d17;
+  --shelf-highlight: rgba(255, 224, 185, 0.14);
+}
+
+[data-shelf='oak'] {
+  --bg-shelf-top: #c8a986;
+  --bg-shelf-edge: #a3805b;
+  --shelf-highlight: rgba(255, 248, 232, 0.42);
+}
+
+[data-shelf='espresso'] {
+  --bg-shelf-top: #242029;
+  --bg-shelf-edge: #141118;
+  --shelf-highlight: rgba(245, 239, 230, 0.09);
+}

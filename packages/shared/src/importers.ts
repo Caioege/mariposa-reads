@@ -3,6 +3,7 @@ import type {
   CoverMotif,
   ImportPreviewRow,
   ImportSource,
+  KindleClippingGroup,
   ReadingStatus,
   UserBook,
 } from './types';
@@ -249,3 +250,72 @@ const rows = [...document.querySelectorAll('.livro-card')].map(el => ({
 }));
 console.table(rows);
 // Em seguida salve como CSV e faça upload na aba Importar.`;
+
+/**
+ * Parser do arquivo My Clippings.txt exportado pelo Kindle (PT/EN).
+ */
+export function parseKindleClippings(rawText: string): KindleClippingGroup[] {
+  const cleaned = rawText.replace(/^\uFEFF/, '');
+  const blocks = cleaned
+    .split(/={5,}/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  const grouped = new Map<string, KindleClippingGroup>();
+
+  for (const block of blocks) {
+    const lines = block
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    if (lines.length < 3) continue;
+
+    const header = lines[0];
+    const meta = lines[1];
+    const text = lines.slice(2).join(' ').trim();
+    if (!text) continue;
+
+    // Formato típico: "Torto Arado (Itamar Vieira Junior)"
+    const titleAuthorMatch = header.match(/^(.*)\(([^()]+)\)\s*$/);
+    const title = (titleAuthorMatch ? titleAuthorMatch[1] : header).trim();
+    const author = (titleAuthorMatch ? titleAuthorMatch[2] : 'Autor desconhecido').trim();
+    if (!title) continue;
+
+    // Página em português ("página 141") ou inglês ("page 141")
+    const pageMatch = meta.match(/(?:p[áa]gina|page)\s+(\d+)/i);
+    const page = pageMatch ? Number(pageMatch[1]) : undefined;
+
+    const key = `${title.toLowerCase()}::${author.toLowerCase()}`;
+    let group = grouped.get(key);
+    if (!group) {
+      group = { title, author, clippings: [] };
+      grouped.set(key, group);
+    }
+
+    if (!group.clippings.some((c) => c.text === text)) {
+      group.clippings.push({
+        text,
+        page,
+        date: new Date().toISOString().slice(0, 10),
+      });
+    }
+  }
+
+  return Array.from(grouped.values());
+}
+
+export const SAMPLE_KINDLE_CLIPPINGS = `Torto Arado (Itamar Vieira Junior)
+- Seu destaque na página 141 | posição 2104-2110 | Adicionado: domingo, 20 de dezembro de 2026 22:14:09
+
+É preciso que se saiba que a terra é mais antiga que os homens e que as cercas.
+==========
+Duna (Frank Herbert)
+- Seu destaque na página 48 | posição 712-719 | Adicionado: segunda-feira, 21 de dezembro de 2026 23:02:11
+
+Não devo ter medo. O medo é o assassino da mente.
+==========
+A Hora da Estrela (Clarice Lispector)
+- Your Highlight on page 63 | location 910-914 | Added on Tuesday, December 22, 2026 21:44:00
+
+Todo mundo tem uma hora da estrela.
+==========`;

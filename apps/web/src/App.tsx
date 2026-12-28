@@ -5,6 +5,7 @@ import type {
   AddBookPayload,
   ApiHealth,
   BuddyRead,
+  CustomShelf,
   LibraryResponse,
   UpdateUserBookPayload,
   UserBook,
@@ -13,11 +14,19 @@ import type {
 import {
   addBookToLibrary,
   addReadingNote,
+  createBuddyRead,
+  createShelf,
+  deleteShelf,
   deleteUserBook,
   getHealth,
   getLibrary,
+  getMe,
+  getStoredToken,
   listUsers,
+  logReadingSession,
+  toggleBookInShelf,
   updateUserBook,
+  updateUserProfile,
 } from './lib/api';
 import { BottomNav } from './components/BottomNav';
 import type { AppTab } from './components/BottomNav';
@@ -28,6 +37,10 @@ import { BrandSystemTab } from './components/BrandSystemTab';
 import { BookDetailSheet } from './components/BookDetailSheet';
 import { ShareCardStudio } from './components/ShareCardStudio';
 import { SearchAddSheet } from './components/SearchAddSheet';
+import { ReadingTimerSheet } from './components/ReadingTimerSheet';
+import { StatsRetrospectiveSheet } from './components/StatsRetrospectiveSheet';
+import { AuthSheet } from './components/AuthSheet';
+import { EditProfileSheet } from './components/EditProfileSheet';
 
 const VALID_TABS: AppTab[] = ['home', 'shelf', 'import', 'brand'];
 
@@ -72,11 +85,17 @@ export const App: React.FC = () => {
   const [health, setHealth] = useState<ApiHealth | null>(null);
   const [users, setUsers] = useState<UserProfile[]>([FALLBACK_USER]);
   const [currentUser, setCurrentUser] = useState<UserProfile>(FALLBACK_USER);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [books, setBooks] = useState<UserBook[]>(INITIAL_USER_BOOKS);
-  const [buddyRead, setBuddyRead] = useState<BuddyRead | null>(INITIAL_BUDDY_READ);
+  const [shelves, setShelves] = useState<CustomShelf[]>([]);
+  const [buddyReads, setBuddyReads] = useState<BuddyRead[]>([INITIAL_BUDDY_READ]);
 
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
+  const [timerBook, setTimerBook] = useState<UserBook | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [cardStudioBookId, setCardStudioBookId] = useState<string | undefined>(
     initialParams.studio ? INITIAL_USER_BOOKS[0]?.id : undefined,
   );
@@ -87,7 +106,8 @@ export const App: React.FC = () => {
   const applyLibrary = useCallback((lib: LibraryResponse) => {
     setCurrentUser(lib.user);
     setBooks(lib.books);
-    setBuddyRead(lib.buddyReads[0] ?? null);
+    setShelves(lib.shelves ?? []);
+    setBuddyReads(lib.buddyReads ?? []);
   }, []);
 
   const refreshLibrary = useCallback(
@@ -96,7 +116,7 @@ export const App: React.FC = () => {
         const lib = await getLibrary(userId);
         applyLibrary(lib);
       } catch {
-        // Fallback offline já carregado
+        // Fallback offline
       }
     },
     [applyLibrary],
@@ -106,13 +126,27 @@ export const App: React.FC = () => {
     let active = true;
     const init = async () => {
       try {
-        const [h, uList, lib] = await Promise.all([getHealth(), listUsers(), getLibrary()]);
+        const [h, uList] = await Promise.all([getHealth(), listUsers()]);
         if (!active) return;
         setHealth(h);
         if (uList.length > 0) setUsers(uList);
+
+        let initialUserId: string | undefined;
+        if (getStoredToken()) {
+          try {
+            const me = await getMe();
+            if (!active) return;
+            initialUserId = me.id;
+            setIsAuthenticated(true);
+          } catch {
+            // token antigo/inválido
+          }
+        }
+        const lib = await getLibrary(initialUserId);
+        if (!active) return;
         applyLibrary(lib);
       } catch {
-        // Continua com dados locais se API não estiver acessível
+        // Continua com dados locais
       }
     };
     init();
@@ -128,6 +162,10 @@ export const App: React.FC = () => {
       metaTheme.setAttribute('content', theme === 'dark' ? '#0F0D14' : '#FAF6EE');
     }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-shelf', currentUser.shelfTheme || 'walnut');
+  }, [currentUser.shelfTheme]);
 
   useEffect(() => {
     if (!toast) return;
@@ -154,8 +192,7 @@ export const App: React.FC = () => {
 
   const handlePatchBook = async (userBookId: string, patch: UpdateUserBookPayload) => {
     try {
-      const updated = await updateUserBook(userBookId, patch);
-      setBooks((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      await updateUserBook(userBookId, patch);
       await refreshLibrary(currentUser.id);
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Erro ao salvar alteração.');
@@ -206,6 +243,83 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleCreateShelf = async (name: string) => {
+    try {
+      await createShelf({ userId: currentUser.id, name });
+      await refreshLibrary(currentUser.id);
+      setToast(`Prateleira “${name}” criada!`);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao criar prateleira.');
+    }
+  };
+
+  const handleDeleteShelf = async (shelfId: string) => {
+    try {
+      await deleteShelf(shelfId, currentUser.id);
+      await refreshLibrary(currentUser.id);
+      setToast('Prateleira removida.');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao remover prateleira.');
+    }
+  };
+
+  const handleToggleShelf = async (shelfId: string, userBookId: string) => {
+    try {
+      await toggleBookInShelf(shelfId, userBookId);
+      await refreshLibrary(currentUser.id);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao atualizar prateleira.');
+    }
+  };
+
+  const handleStartBuddyRead = async (bookId: string) => {
+    if (users.length < 2) {
+      setToast('Crie uma segunda conta (parceiro) para ler a dois!');
+      return;
+    }
+    try {
+      await createBuddyRead(
+        bookId,
+        users.slice(0, 2).map((u) => u.id),
+      );
+      await refreshLibrary(currentUser.id);
+      setSelectedBookId(null);
+      setActiveTab('home');
+      setToast('Leitura a Dois ativada! Progresso sincronizado.');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao iniciar Leitura a Dois.');
+    }
+  };
+
+  const handleSaveSession = async (payload: {
+    userBookId: string;
+    startPage: number;
+    endPage: number;
+    durationMinutes: number;
+    note?: string;
+  }) => {
+    try {
+      await logReadingSession({ ...payload, userId: currentUser.id });
+      await refreshLibrary(currentUser.id);
+      setToast(`Sessão de ${payload.durationMinutes} min salva no diário!`);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao salvar sessão.');
+    }
+  };
+
+  const handleSaveProfile = async (
+    patch: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme'>>,
+  ) => {
+    try {
+      const updated = await updateUserProfile(currentUser.id, patch);
+      setCurrentUser(updated);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      setToast('Perfil e estante atualizados!');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao atualizar perfil.');
+    }
+  };
+
   const openCardStudio = (bookId?: string) => {
     setSelectedBookId(null);
     setCardStudioBookId(bookId ?? books[0]?.id);
@@ -252,9 +366,12 @@ export const App: React.FC = () => {
               onSwitchUser={handleSwitchUser}
               health={health}
               books={books}
-              buddyRead={buddyRead}
+              buddyReads={buddyReads}
               onSelectBook={(item) => setSelectedBookId(item.id)}
               onQuickProgress={handleQuickProgress}
+              onOpenTimer={(item) => setTimerBook(item)}
+              onOpenStats={() => setStatsOpen(true)}
+              onOpenAuth={() => setAuthOpen(true)}
               onOpenSearch={() => setSearchOpen(true)}
               onGoToShelf={() => setActiveTab('shelf')}
             />
@@ -264,9 +381,14 @@ export const App: React.FC = () => {
             <ProfileShelfTab
               user={currentUser}
               books={books}
+              shelves={shelves}
               onSelectBook={(item) => setSelectedBookId(item.id)}
               onOpenCardStudio={openCardStudio}
               onOpenSearch={() => setSearchOpen(true)}
+              onOpenEditProfile={() => setEditProfileOpen(true)}
+              onOpenStats={() => setStatsOpen(true)}
+              onCreateShelf={handleCreateShelf}
+              onDeleteShelf={handleDeleteShelf}
             />
           )}
 
@@ -307,11 +429,63 @@ export const App: React.FC = () => {
         {selectedBook && (
           <BookDetailSheet
             item={selectedBook}
+            shelves={shelves}
             onClose={() => setSelectedBookId(null)}
             onPatch={handlePatchBook}
             onAddNote={handleAddNote}
+            onToggleShelf={handleToggleShelf}
+            onStartBuddyRead={handleStartBuddyRead}
+            onOpenTimer={(item) => {
+              setSelectedBookId(null);
+              setTimerBook(item);
+            }}
             onDelete={handleDeleteBook}
             onCreateCard={(item) => openCardStudio(item.id)}
+          />
+        )}
+
+        {timerBook && (
+          <ReadingTimerSheet
+            item={timerBook}
+            onClose={() => setTimerBook(null)}
+            onSaveSession={handleSaveSession}
+          />
+        )}
+
+        {statsOpen && (
+          <StatsRetrospectiveSheet
+            user={currentUser}
+            onClose={() => setStatsOpen(false)}
+            onToast={(msg) => setToast(msg)}
+          />
+        )}
+
+        {authOpen && (
+          <AuthSheet
+            currentUser={currentUser}
+            users={users}
+            isAuthenticated={isAuthenticated}
+            onAuthenticated={async (user) => {
+              setIsAuthenticated(true);
+              const uList = await listUsers();
+              setUsers(uList);
+              await refreshLibrary(user.id);
+            }}
+            onSwitchUser={handleSwitchUser}
+            onLogout={() => {
+              setIsAuthenticated(false);
+              setToast('Sessão encerrada.');
+            }}
+            onClose={() => setAuthOpen(false)}
+            onToast={(msg) => setToast(msg)}
+          />
+        )}
+
+        {editProfileOpen && (
+          <EditProfileSheet
+            user={currentUser}
+            onSave={handleSaveProfile}
+            onClose={() => setEditProfileOpen(false)}
           />
         )}
 

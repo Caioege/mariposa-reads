@@ -10,9 +10,13 @@ import {
   Palette,
   Trash2,
   Lock,
+  Timer,
+  HeartHandshake,
+  Star,
 } from 'lucide-react';
 import type {
   BookFormat,
+  CustomShelf,
   ReadingStatus,
   UpdateUserBookPayload,
   UserBook,
@@ -22,12 +26,16 @@ import { StarRating } from './StarRating';
 
 interface BookDetailSheetProps {
   item: UserBook;
+  shelves: CustomShelf[];
   onClose: () => void;
   onPatch: (userBookId: string, patch: UpdateUserBookPayload) => Promise<void>;
   onAddNote: (
     userBookId: string,
     payload: { content: string; page?: number; isQuote?: boolean; spoilerPage?: number },
   ) => Promise<void>;
+  onToggleShelf: (shelfId: string, userBookId: string) => Promise<void>;
+  onStartBuddyRead: (bookId: string) => Promise<void>;
+  onOpenTimer: (item: UserBook) => void;
   onDelete: (userBookId: string) => Promise<void>;
   onCreateCard: (item: UserBook) => void;
 }
@@ -60,9 +68,13 @@ const SPINE_SWATCHES = [
 
 export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
   item,
+  shelves,
   onClose,
   onPatch,
   onAddNote,
+  onToggleShelf,
+  onStartBuddyRead,
+  onOpenTimer,
   onDelete,
   onCreateCard,
 }) => {
@@ -108,16 +120,6 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
     setSealSpoiler(false);
   };
 
-  const handleSaveCover = async () => {
-    await onPatch(item.id, { coverUrl: coverDraft.trim() || null });
-    setShowCustomize(false);
-  };
-
-  const handleDelete = async () => {
-    await onDelete(item.id);
-    onClose();
-  };
-
   return (
     <div className="sheet-overlay" onClick={onClose}>
       <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
@@ -159,25 +161,32 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
                 type="button"
                 className="btn-secondary"
                 style={{
-                  padding: '6px 11px',
+                  padding: '6px 10px',
                   minHeight: 32,
-                  fontSize: 12,
+                  fontSize: 11.5,
                   borderColor: item.isFavorite ? 'var(--accent-terracotta)' : undefined,
                   color: item.isFavorite ? 'var(--accent-terracotta)' : undefined,
                 }}
                 onClick={() => onPatch(item.id, { isFavorite: !item.isFavorite })}
               >
-                <Heart size={14} fill={item.isFavorite ? 'currentColor' : 'none'} />
-                {item.isFavorite ? 'Favorito' : 'Favoritar'}
+                <Heart size={13} fill={item.isFavorite ? 'currentColor' : 'none'} />
               </button>
               <button
                 type="button"
                 className="btn-primary"
-                style={{ padding: '6px 12px', minHeight: 32, fontSize: 12 }}
+                style={{ padding: '6px 11px', minHeight: 32, fontSize: 11.5 }}
                 onClick={() => onCreateCard(item)}
               >
-                <Share2 size={14} />
-                Card
+                <Share2 size={13} /> Card
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ padding: '6px 10px', minHeight: 32, fontSize: 11.5 }}
+                onClick={() => onOpenTimer(item)}
+                title="Abrir cronômetro Modo Abajur"
+              >
+                <Timer size={13} color="var(--accent-amber)" /> Timer
               </button>
               <button
                 type="button"
@@ -185,9 +194,8 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
                 style={{ width: 32, height: 32 }}
                 onClick={() => setShowCustomize((v) => !v)}
                 title="Personalizar lombada e capa"
-                aria-label="Personalizar lombada e capa"
               >
-                <Palette size={15} />
+                <Palette size={14} />
               </button>
             </div>
           </div>
@@ -213,7 +221,6 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
                   key={hex}
                   type="button"
                   onClick={() => onPatch(item.id, { spineColor: hex })}
-                  aria-label={`Usar cor ${hex}`}
                   style={{
                     width: 26,
                     height: 26,
@@ -249,7 +256,10 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
                 type="button"
                 className="btn-secondary"
                 style={{ minHeight: 32, padding: '0 12px', fontSize: 12 }}
-                onClick={handleSaveCover}
+                onClick={async () => {
+                  await onPatch(item.id, { coverUrl: coverDraft.trim() || null });
+                  setShowCustomize(false);
+                }}
               >
                 Salvar
               </button>
@@ -257,10 +267,94 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
           </div>
         )}
 
+        {/* Top 4 & Leitura a Dois actions */}
+        <div
+          style={{
+            marginTop: 14,
+            padding: '10px 12px',
+            borderRadius: 14,
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Star size={13} color="var(--accent-amber)" fill="var(--accent-amber)" />
+              Posição no Top 4
+            </span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {[1, 2, 3, 4].map((rank) => {
+                const active = item.favoriteRank === rank;
+                return (
+                  <button
+                    key={rank}
+                    type="button"
+                    onClick={() => onPatch(item.id, { favoriteRank: active ? null : rank })}
+                    style={{
+                      width: 28,
+                      height: 26,
+                      borderRadius: 8,
+                      border: `1px solid ${active ? 'transparent' : 'var(--border-subtle)'}`,
+                      background: active ? 'var(--accent-amber)' : 'var(--bg-surface)',
+                      color: active ? 'var(--accent-amber-contrast)' : 'var(--text-secondary)',
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                    }}
+                  >
+                    #{rank}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ width: '100%', minHeight: 34, fontSize: 12, color: 'var(--accent-iris)' }}
+            onClick={() => onStartBuddyRead(item.bookId)}
+          >
+            <HeartHandshake size={14} /> Ler a Dois (iniciar com o casal)
+          </button>
+        </div>
+
+        {/* Custom shelves assignment */}
+        {shelves.length > 0 && (
+          <div style={{ marginTop: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
+              Prateleiras customizadas
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {shelves.map((shelf) => {
+                const inShelf = shelf.bookIds.includes(item.id);
+                return (
+                  <button
+                    key={shelf.id}
+                    type="button"
+                    onClick={() => onToggleShelf(shelf.id, item.id)}
+                    className={`tag-badge ${inShelf ? 'amber' : ''}`}
+                    style={{
+                      cursor: 'pointer',
+                      border: inShelf ? '1px solid var(--accent-amber)' : '1px solid var(--border-subtle)',
+                      padding: '5px 10px',
+                    }}
+                  >
+                    {inShelf ? '✓ ' : '+ '}
+                    {shelf.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Status & Format */}
-        <div style={{ marginTop: 16 }}>
+        <div style={{ marginTop: 14 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
-            Prateleira / Status
+            Status
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
             {STATUS_OPTIONS.map((opt) => {
@@ -381,7 +475,7 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
             border: '1px solid var(--border-subtle)',
           }}
         >
-          <span style={{ fontSize: 12.5, fontWeight: 600 }}>Sua avaliação (meia-estrela)</span>
+          <span style={{ fontSize: 12.5, fontWeight: 600 }}>Avaliação</span>
           <StarRating
             value={item.rating}
             onChange={(rating) => onPatch(item.id, { rating: rating || null })}
@@ -471,11 +565,13 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
           </div>
         )}
 
-        {/* Delete */}
         <button
           type="button"
           className="btn-ghost"
-          onClick={handleDelete}
+          onClick={async () => {
+            await onDelete(item.id);
+            onClose();
+          }}
           style={{
             marginTop: 16,
             width: '100%',

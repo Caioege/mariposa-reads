@@ -11,16 +11,22 @@ import type {
   BookSearchResult,
   BuddyRead,
   BuddyReadNoteItem,
+  CustomShelf,
+  HardcoverStatus,
   ImportPreviewRow,
   ImportResultSummary,
   ImportSource,
   LibraryResponse,
   ReadingNote,
+  ReadingStatsResponse,
   UpdateUserBookPayload,
   UserBook,
   UserProfile,
 } from '@mariposa/shared';
-import type { AddNoteInput, CreateUserInput, LibraryRepository } from './types';
+import { hashPassword, verifyPassword } from '../lib/auth';
+import type { AddNoteInput, CreateUserInput, LibraryRepository, LogSessionInput } from './types';
+
+const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
 function cloneBookList(items: UserBook[]): UserBook[] {
   return items.map((item) => ({
@@ -30,6 +36,23 @@ function cloneBookList(items: UserBook[]): UserBook[] {
     moods: [...item.moods],
     notes: item.notes.map((n) => ({ ...n })),
   }));
+}
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || `prateleira-${Date.now()}`;
+}
+
+interface StoredSession {
+  id: string;
+  userId: string;
+  userBookId: string;
+  durationMinutes: number;
+  readAt: string;
 }
 
 export class MemoryLibraryRepository implements LibraryRepository {
@@ -62,11 +85,35 @@ export class MemoryLibraryRepository implements LibraryRepository {
     },
   ];
 
+  private passwordHashes = new Map<string, string>();
   private booksByUser = new Map<string, UserBook[]>();
+  private shelvesByUser = new Map<string, CustomShelf[]>();
+  private sessions: StoredSession[] = [];
   private buddyReads: BuddyRead[] = [];
+  private hardcoverByUser = new Map<string, { encryptedToken: string; lastSyncedAt?: string }>();
 
   constructor() {
+    const defaultHash = hashPassword('mariposa123');
+    this.passwordHashes.set('u-caio', defaultHash);
+    this.passwordHashes.set('u-ana', defaultHash);
+
     this.booksByUser.set('u-caio', cloneBookList(INITIAL_USER_BOOKS));
+    this.shelvesByUser.set('u-caio', [
+      {
+        id: 'sh-nacionais',
+        name: 'Nacionais',
+        slug: 'nacionais',
+        description: 'Literatura brasileira que aquece o peito',
+        bookIds: INITIAL_USER_BOOKS.filter((b) => b.customShelves.includes('Nacionais')).map((b) => b.id),
+      },
+      {
+        id: 'sh-casal',
+        name: 'Pra ler juntos',
+        slug: 'pra-ler-juntos',
+        description: 'Fila compartilhada do casal',
+        bookIds: INITIAL_USER_BOOKS.filter((b) => b.customShelves.includes('Casal')).map((b) => b.id),
+      },
+    ]);
 
     const anaBooks = cloneBookList(INITIAL_USER_BOOKS.slice(0, 6)).map((item) => {
       if (item.bookId === 'b-torto') {
@@ -93,12 +140,10 @@ export class MemoryLibraryRepository implements LibraryRepository {
           ],
         };
       }
-      return {
-        ...item,
-        id: `ana-${item.id}`,
-      };
+      return { ...item, id: `ana-${item.id}` };
     });
     this.booksByUser.set('u-ana', anaBooks);
+    this.shelvesByUser.set('u-ana', []);
 
     this.buddyReads = [
       {
@@ -122,50 +167,85 @@ export class MemoryLibraryRepository implements LibraryRepository {
   }
 
   private buildFilteredBuddyReads(viewerId: string): BuddyRead[] {
-    return this.buddyReads.map((br) => {
-      const syncedMembers = br.members.map((m) => {
-        const userShelf = this.booksByUser.get(m.id) ?? [];
-        const match = userShelf.find((ub) => ub.bookId === br.book.id);
-        return {
-          ...m,
-          currentPage: match ? match.currentPage : m.currentPage,
-        };
-      });
-
-      const viewerPage =
-        syncedMembers.find((m) => m.id === viewerId)?.currentPage ?? 0;
-
-      const filteredNotes: BuddyReadNoteItem[] = br.notes
-        .slice()
-        .sort((a, b) => a.page - b.page)
-        .map((note) => {
-          const unlocked = note.authorId === viewerId || viewerPage >= note.page;
+    return this.buddyReads
+      .filter((br) => br.members.some((m) => m.id === viewerId))
+      .map((br) => {
+        const syncedMembers = br.members.map((m) => {
+          const userShelf = this.booksByUser.get(m.id) ?? [];
+          const match = userShelf.find((ub) => ub.bookId === br.book.id);
           return {
-            ...note,
-            unlocked,
-            content: unlocked ? note.content : '',
+            ...m,
+            currentPage: match ? match.currentPage : m.currentPage,
           };
         });
 
-      const locked = filteredNotes.filter((n) => !n.unlocked);
-      const nextUnlockPage = locked.length > 0 ? locked[0].page : 0;
+        const viewerPage = syncedMembers.find((m) => m.id === viewerId)?.currentPage ?? 0;
 
-      return {
-        ...br,
-        members: syncedMembers,
-        notes: filteredNotes,
-        lockedNotesCount: locked.length,
-        nextUnlockPage,
-        recentReaction:
-          locked.length > 0
-            ? `${locked.length} nota(s) selada(s) — desbloqueia na pág. ${nextUnlockPage}`
-            : 'Todas as notas desta leitura estão desbloqueadas!',
-      };
-    });
+        const filteredNotes: BuddyReadNoteItem[] = br.notes
+          .slice()
+          .sort((a, b) => a.page - b.page)
+          .map((note) => {
+            const unlocked = note.authorId === viewerId || viewerPage >= note.page;
+            return {
+              ...note,
+              unlocked,
+              content: unlocked ? note.content : '',
+            };
+          });
+
+        const locked = filteredNotes.filter((n) => !n.unlocked);
+        const nextUnlockPage = locked.length > 0 ? locked[0].page : 0;
+
+        return {
+          ...br,
+          members: syncedMembers,
+          notes: filteredNotes,
+          lockedNotesCount: locked.length,
+          nextUnlockPage,
+          recentReaction:
+            locked.length > 0
+              ? `${locked.length} nota(s) selada(s) — desbloqueia na pág. ${nextUnlockPage}`
+              : 'Todas as notas desta leitura estão desbloqueadas!',
+        };
+      });
   }
 
   async listUsers(): Promise<UserProfile[]> {
     return this.users.map((u) => ({ ...u }));
+  }
+
+  async getUserById(id: string): Promise<UserProfile | null> {
+    const found = this.users.find((u) => u.id === id);
+    return found ? { ...found } : null;
+  }
+
+  async authenticateUser(identifier: string, password: string): Promise<UserProfile | null> {
+    const clean = identifier.trim().toLowerCase();
+    const user = this.users.find(
+      (u) =>
+        (u.email ?? '').toLowerCase() === clean ||
+        u.handle.toLowerCase() === clean ||
+        u.handle.toLowerCase() === `@${clean}`,
+    );
+    if (!user) return null;
+    const hash = this.passwordHashes.get(user.id) ?? '';
+    return verifyPassword(password, hash) ? { ...user } : null;
+  }
+
+  async registerUser(input: CreateUserInput & { password: string }): Promise<UserProfile> {
+    const handle = input.handle.startsWith('@') ? input.handle : `@${input.handle}`;
+    if (
+      this.users.some(
+        (u) =>
+          (u.email ?? '').toLowerCase() === input.email.toLowerCase() ||
+          u.handle.toLowerCase() === handle.toLowerCase(),
+      )
+    ) {
+      throw new Error('E-mail ou @handle já cadastrado.');
+    }
+    const created = await this.createUser(input);
+    this.passwordHashes.set(created.id, hashPassword(input.password));
+    return created;
   }
 
   async createUser(input: CreateUserInput): Promise<UserProfile> {
@@ -185,6 +265,10 @@ export class MemoryLibraryRepository implements LibraryRepository {
     };
     this.users.push(profile);
     this.booksByUser.set(id, []);
+    this.shelvesByUser.set(id, []);
+    if (input.password) {
+      this.passwordHashes.set(id, hashPassword(input.password));
+    }
     return profile;
   }
 
@@ -194,17 +278,29 @@ export class MemoryLibraryRepository implements LibraryRepository {
   ): Promise<UserProfile | null> {
     const idx = this.users.findIndex((u) => u.id === id);
     if (idx === -1) return null;
-    this.users[idx] = { ...this.users[idx], ...input };
+    this.users[idx] = {
+      ...this.users[idx],
+      ...input,
+      initials: input.name ? input.name.slice(0, 1).toUpperCase() : this.users[idx].initials,
+    };
     return { ...this.users[idx] };
   }
 
   async getLibrary(userId?: string): Promise<LibraryResponse> {
     const user = this.resolveUser(userId);
-    const books = this.booksByUser.get(user.id) ?? [];
+    const shelves = (this.shelvesByUser.get(user.id) ?? []).map((s) => ({
+      ...s,
+      bookIds: [...s.bookIds],
+    }));
+    const books = cloneBookList(this.booksByUser.get(user.id) ?? []).map((ub) => ({
+      ...ub,
+      customShelves: shelves.filter((s) => s.bookIds.includes(ub.id)).map((s) => s.name),
+    }));
     return {
       storage: 'memory',
       user: { ...user },
-      books: cloneBookList(books),
+      books,
+      shelves,
       buddyReads: this.buildFilteredBuddyReads(user.id),
     };
   }
@@ -263,6 +359,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
         buildMatchHash(ub.book.title, ub.book.author) === matchHash,
     );
     if (existing) {
+      if (!existing.book.coverUrl && payload.coverUrl) {
+        existing.book.coverUrl = payload.coverUrl;
+      }
       return existing;
     }
 
@@ -323,6 +422,15 @@ export class MemoryLibraryRepository implements LibraryRepository {
       const idx = shelf.findIndex((ub) => ub.id === userBookId);
       if (idx === -1) continue;
 
+      // Garante exclusividade de posição no Top 4
+      if (typeof payload.favoriteRank === 'number' && payload.favoriteRank >= 1 && payload.favoriteRank <= 4) {
+        shelf.forEach((other) => {
+          if (other.id !== userBookId && other.favoriteRank === payload.favoriteRank) {
+            other.favoriteRank = undefined;
+          }
+        });
+      }
+
       const current = shelf[idx];
       const nextStatus = payload.status ?? current.status;
       const nextPage =
@@ -358,7 +466,10 @@ export class MemoryLibraryRepository implements LibraryRepository {
         format: payload.format ?? current.format,
         currentPage: nextPage,
         rating: payload.rating !== undefined ? payload.rating : current.rating,
-        isFavorite: payload.isFavorite ?? current.isFavorite,
+        isFavorite:
+          payload.favoriteRank && payload.favoriteRank >= 1
+            ? true
+            : payload.isFavorite ?? current.isFavorite,
         favoriteRank:
           payload.favoriteRank === null
             ? undefined
@@ -371,8 +482,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
             : payload.review !== undefined
               ? payload.review
               : current.review,
-        readCount:
-          nextStatus === 'read' && current.readCount === 0 ? 1 : current.readCount,
+        readCount: nextStatus === 'read' && current.readCount === 0 ? 1 : current.readCount,
         finishedAt:
           payload.finishedAt === null
             ? undefined
@@ -386,7 +496,6 @@ export class MemoryLibraryRepository implements LibraryRepository {
       shelf[idx] = updated;
       this.booksByUser.set(userId, shelf);
 
-      // Mantém BuddyRead sincronizado
       for (const br of this.buddyReads) {
         if (br.book.id !== updated.bookId) continue;
         const member = br.members.find((m) => m.id === userId);
@@ -434,7 +543,6 @@ export class MemoryLibraryRepository implements LibraryRepository {
         item.quote = input.content;
       }
 
-      // Se a nota tiver página/spoilerPage e o livro estiver em um BuddyRead, adiciona lá também
       if (!input.isPrivate && (input.spoilerPage || input.page)) {
         const user = this.resolveUser(userId);
         for (const br of this.buddyReads) {
@@ -469,6 +577,47 @@ export class MemoryLibraryRepository implements LibraryRepository {
     return removed;
   }
 
+  async createShelf(
+    userId: string | undefined,
+    input: { name: string; description?: string },
+  ): Promise<CustomShelf> {
+    const user = this.resolveUser(userId);
+    const list = this.shelvesByUser.get(user.id) ?? [];
+    const shelf: CustomShelf = {
+      id: `sh-${Date.now()}`,
+      name: input.name,
+      slug: slugify(input.name),
+      description: input.description,
+      bookIds: [],
+    };
+    list.push(shelf);
+    this.shelvesByUser.set(user.id, list);
+    return shelf;
+  }
+
+  async deleteShelf(userId: string | undefined, shelfId: string): Promise<boolean> {
+    const user = this.resolveUser(userId);
+    const list = this.shelvesByUser.get(user.id) ?? [];
+    const next = list.filter((s) => s.id !== shelfId);
+    if (next.length === list.length) return false;
+    this.shelvesByUser.set(user.id, next);
+    return true;
+  }
+
+  async toggleBookInShelf(shelfId: string, userBookId: string): Promise<CustomShelf | null> {
+    for (const list of this.shelvesByUser.values()) {
+      const shelf = list.find((s) => s.id === shelfId);
+      if (!shelf) continue;
+      if (shelf.bookIds.includes(userBookId)) {
+        shelf.bookIds = shelf.bookIds.filter((id) => id !== userBookId);
+      } else {
+        shelf.bookIds.push(userBookId);
+      }
+      return { ...shelf, bookIds: [...shelf.bookIds] };
+    }
+    return null;
+  }
+
   async createBuddyRead(bookId: string, memberUserIds: string[]): Promise<BuddyRead | null> {
     let foundBook: UserBook['book'] | null = null;
     for (const shelf of this.booksByUser.values()) {
@@ -479,6 +628,22 @@ export class MemoryLibraryRepository implements LibraryRepository {
       }
     }
     if (!foundBook) return null;
+
+    const existing = this.buddyReads.find((br) => br.book.id === bookId);
+    if (existing) return existing;
+
+    for (const uid of memberUserIds) {
+      await this.addBook(uid, {
+        title: foundBook.title,
+        author: foundBook.author,
+        isbn13: foundBook.isbn13,
+        pages: foundBook.pages,
+        publisher: foundBook.publisher,
+        coverUrl: foundBook.coverUrl,
+        spineColor: foundBook.spineColor,
+        status: 'reading',
+      });
+    }
 
     const members = memberUserIds
       .map((id) => this.users.find((u) => u.id === id))
@@ -506,11 +671,95 @@ export class MemoryLibraryRepository implements LibraryRepository {
     return br;
   }
 
+  async logReadingSession(
+    userId: string | undefined,
+    input: LogSessionInput,
+  ): Promise<{ id: string; userBook: UserBook | null }> {
+    const user = this.resolveUser(userId);
+    const id = `sess-${Date.now()}`;
+    this.sessions.push({
+      id,
+      userId: user.id,
+      userBookId: input.userBookId,
+      durationMinutes: input.durationMinutes,
+      readAt: new Date().toISOString(),
+    });
+    const updated = await this.updateUserBook(input.userBookId, {
+      currentPage: input.endPage,
+      status: 'reading',
+    });
+    return { id, userBook: updated };
+  }
+
+  async getReadingStats(userId: string | undefined, year: number): Promise<ReadingStatsResponse> {
+    const user = this.resolveUser(userId);
+    const shelf = this.booksByUser.get(user.id) ?? [];
+    const readInYear = shelf.filter(
+      (b) => b.status === 'read' && (b.finishedAt ?? '').startsWith(String(year)),
+    );
+    const totalPages = readInYear.reduce((s, b) => s + b.book.pages, 0);
+    const rated = readInYear.filter((b) => typeof b.rating === 'number' && b.rating > 0);
+    const averageRating =
+      rated.length > 0
+        ? Math.round((rated.reduce((s, b) => s + (b.rating ?? 0), 0) / rated.length) * 10) / 10
+        : null;
+
+    const genreCount = new Map<string, number>();
+    readInYear.forEach((b) => {
+      b.book.genres.forEach((g) => genreCount.set(g, (genreCount.get(g) ?? 0) + 1));
+    });
+    const topGenres = Array.from(genreCount.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([name, count]) => ({ name, count }));
+
+    const longest = readInYear.slice().sort((a, b) => b.book.pages - a.book.pages)[0];
+    const userSessions = this.sessions.filter(
+      (s) => s.userId === user.id && s.readAt.startsWith(String(year)),
+    );
+    const totalMinutes = userSessions.reduce((s, item) => s + item.durationMinutes, 0);
+
+    const monthlyCalendar = MONTH_LABELS.map((label, idx) => {
+      const month = idx + 1;
+      const prefix = `${year}-${String(month).padStart(2, '0')}`;
+      return {
+        month,
+        label,
+        books: readInYear
+          .filter((b) => (b.finishedAt ?? '').startsWith(prefix))
+          .map((b) => ({
+            id: b.id,
+            title: b.book.title,
+            author: b.book.author,
+            coverUrl: b.book.coverUrl,
+            spineColor: b.book.spineColor,
+            rating: b.rating,
+            finishedAt: b.finishedAt,
+          })),
+      };
+    });
+
+    return {
+      year,
+      totalBooks: readInYear.length,
+      totalPages,
+      totalMinutes,
+      sessionsCount: userSessions.length,
+      averageRating,
+      topGenres,
+      longestBook: longest
+        ? { title: longest.book.title, pages: longest.book.pages }
+        : undefined,
+      monthlyCalendar,
+    };
+  }
+
   async importCsvRows(
     userId: string | undefined,
     source: ImportSource,
     _fileName: string | undefined,
     rows: ImportPreviewRow[],
+    enrichedCount = 0,
   ): Promise<ImportResultSummary> {
     const user = this.resolveUser(userId);
     const shelf = this.booksByUser.get(user.id) ?? [];
@@ -558,6 +807,36 @@ export class MemoryLibraryRepository implements LibraryRepository {
       createdCount,
       updatedCount,
       failedCount,
+      enrichedCount,
     };
+  }
+
+  async getHardcoverConnection(
+    userId: string | undefined,
+  ): Promise<{ status: HardcoverStatus; encryptedToken?: string }> {
+    const user = this.resolveUser(userId);
+    const conn = this.hardcoverByUser.get(user.id);
+    if (!conn) return { status: { connected: false } };
+    return {
+      status: { connected: true, lastSyncedAt: conn.lastSyncedAt },
+      encryptedToken: conn.encryptedToken,
+    };
+  }
+
+  async saveHardcoverConnection(
+    userId: string | undefined,
+    encryptedToken: string,
+  ): Promise<HardcoverStatus> {
+    const user = this.resolveUser(userId);
+    this.hardcoverByUser.set(user.id, { encryptedToken });
+    return { connected: true };
+  }
+
+  async markHardcoverSynced(userId: string | undefined): Promise<void> {
+    const user = this.resolveUser(userId);
+    const existing = this.hardcoverByUser.get(user.id);
+    if (existing) {
+      existing.lastSyncedAt = new Date().toISOString();
+    }
   }
 }

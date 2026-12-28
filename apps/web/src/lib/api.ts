@@ -1,20 +1,46 @@
 import type {
   AddBookPayload,
   ApiHealth,
+  AuthResponse,
   BookSearchResult,
+  BuddyRead,
+  CustomShelf,
+  HardcoverStatus,
   ImportResultSummary,
   LibraryResponse,
   ReadingNote,
+  ReadingStatsResponse,
   UpdateUserBookPayload,
   UserBook,
   UserProfile,
 } from '@mariposa/shared';
 
+const TOKEN_STORAGE_KEY = 'mariposa_auth_token';
+
+export function getStoredToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string | null) {
+  try {
+    if (token) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignora
+  }
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken();
   const res = await fetch(url, {
     ...init,
     headers: {
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers ?? {}),
     },
   });
@@ -49,9 +75,48 @@ export async function getHealth(): Promise<ApiHealth> {
   return requestJson<ApiHealth>('/api/health');
 }
 
+export async function login(identifier: string, password: string): Promise<AuthResponse> {
+  const res = await requestJson<AuthResponse>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ identifier, password }),
+  });
+  setStoredToken(res.token);
+  return res;
+}
+
+export async function register(payload: {
+  name: string;
+  handle: string;
+  email: string;
+  password: string;
+  yearlyGoal?: number;
+}): Promise<AuthResponse> {
+  const res = await requestJson<AuthResponse>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  setStoredToken(res.token);
+  return res;
+}
+
+export async function getMe(): Promise<UserProfile> {
+  const data = await requestJson<{ user: UserProfile }>('/api/auth/me');
+  return data.user;
+}
+
 export async function listUsers(): Promise<UserProfile[]> {
   const data = await requestJson<{ users: UserProfile[] }>('/api/users');
   return data.users;
+}
+
+export async function updateUserProfile(
+  id: string,
+  payload: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme'>>,
+): Promise<UserProfile> {
+  return requestJson<UserProfile>(`/api/users/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function getLibrary(userId?: string): Promise<LibraryResponse> {
@@ -109,13 +174,109 @@ export async function addReadingNote(
   );
 }
 
+export async function createShelf(payload: {
+  userId?: string;
+  name: string;
+  description?: string;
+}): Promise<CustomShelf> {
+  return requestJson<CustomShelf>('/api/shelves', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteShelf(shelfId: string, userId?: string): Promise<void> {
+  const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+  await requestJson<{ deleted: boolean }>(`/api/shelves/${encodeURIComponent(shelfId)}${q}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function toggleBookInShelf(
+  shelfId: string,
+  userBookId: string,
+): Promise<CustomShelf> {
+  return requestJson<CustomShelf>(`/api/shelves/${encodeURIComponent(shelfId)}/toggle`, {
+    method: 'POST',
+    body: JSON.stringify({ userBookId }),
+  });
+}
+
+export async function createBuddyRead(
+  bookId: string,
+  memberUserIds: string[],
+): Promise<BuddyRead> {
+  return requestJson<BuddyRead>('/api/buddy-reads', {
+    method: 'POST',
+    body: JSON.stringify({ bookId, memberUserIds }),
+  });
+}
+
+export async function logReadingSession(payload: {
+  userId?: string;
+  userBookId: string;
+  startPage: number;
+  endPage: number;
+  durationMinutes: number;
+  note?: string;
+}): Promise<{ id: string; userBook: UserBook | null }> {
+  return requestJson('/api/sessions', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getReadingStats(
+  userId?: string,
+  year = new Date().getFullYear(),
+): Promise<ReadingStatsResponse> {
+  const params = new URLSearchParams({ year: String(year) });
+  if (userId) params.set('userId', userId);
+  return requestJson<ReadingStatsResponse>(`/api/stats?${params.toString()}`);
+}
+
 export async function importCsvToServer(payload: {
   userId?: string;
   fileName?: string;
   csvText: string;
+  enrichCovers?: boolean;
 }): Promise<{ summary: ImportResultSummary; library: LibraryResponse }> {
   return requestJson('/api/imports/csv', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export async function importKindleClippings(payload: {
+  userId?: string;
+  text: string;
+}): Promise<{
+  summary: { booksTouched: number; notesAdded: number; groupsCount: number };
+  library: LibraryResponse;
+}> {
+  return requestJson('/api/imports/kindle', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getHardcoverStatus(userId?: string): Promise<HardcoverStatus> {
+  const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+  return requestJson<HardcoverStatus>(`/api/integrations/hardcover${q}`);
+}
+
+export async function connectHardcover(userId: string, token: string): Promise<HardcoverStatus> {
+  return requestJson<HardcoverStatus>('/api/integrations/hardcover/connect', {
+    method: 'POST',
+    body: JSON.stringify({ userId, token }),
+  });
+}
+
+export async function syncHardcover(
+  userId: string,
+): Promise<{ summary: ImportResultSummary; library: LibraryResponse }> {
+  return requestJson('/api/integrations/hardcover/sync', {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
   });
 }

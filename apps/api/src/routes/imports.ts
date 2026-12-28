@@ -1,12 +1,30 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { parseBookImportCsv, toGoodreadsCsv } from '@mariposa/shared';
+import { parseBookImportCsv, parseKindleClippings, toGoodreadsCsv } from '@mariposa/shared';
 import type { LibraryRepository } from '../repositories/types';
+import { lookupBookByIsbn, searchBooksOnline } from '../services/bookSearch';
+import {
+  decryptSecret,
+  encryptSecret,
+  fetchHardcoverBooks,
+  verifyHardcoverToken,
+} from '../services/hardcoverSync';
 
 const importCsvSchema = z.object({
   userId: z.string().optional(),
   fileName: z.string().max(180).optional(),
   csvText: z.string().min(5).max(5_000_000),
+  enrichCovers: z.boolean().optional(),
+});
+
+const importKindleSchema = z.object({
+  userId: z.string().optional(),
+  text: z.string().min(10).max(5_000_000),
+});
+
+const hardcoverConnectSchema = z.object({
+  userId: z.string().optional(),
+  token: z.string().min(10).max(2000),
 });
 
 export function registerImportRoutes(app: FastifyInstance, repo: LibraryRepository) {
@@ -21,18 +39,146 @@ export function registerImportRoutes(app: FastifyInstance, repo: LibraryReposito
       return reply.status(400).send({ error: 'Nenhum livro encontrado no CSV.' });
     }
 
+    let enrichedCount = 0;
     const summary = await repo.importCsvRows(
       parsed.data.userId,
       source,
       parsed.data.fileName,
       rows,
+      0,
     );
+
+    // Enriquecimento opcional de capas e sinopses via BrasilAPI/Google/Open Library
+    if (parsed.data.enrichCovers) {
+      const batch = rows.slice(0, 12);
+      for (const row of batch) {
+        try {
+          const found = row.isbn13
+            ? await lookupBookByIsbn(row.isbn13)
+            : (await searchBooksOnline(`${row.title} ${row.author}`))[0] ?? null;
+          if (found?.coverUrl) {
+            await repo.addBook(parsed.data.userId, {
+              title: row.title,
+              author: row.author,
+              isbn13: row.isbn13 ?? found.isbn13,
+              pages: row.pages ?? found.pages,
+              publisher: found.publisher,
+              synopsis: found.synopsis,
+              coverUrl: found.coverUrl,
+              genres: found.genres,
+              status: row.status,
+              format: row.format,
+              rating: row.rating,
+              externalSource: found.source,
+            });
+            enrichedCount += 1;
+          }
+        } catch {
+          // segue enriquecendo os próximos
+        }
+      }
+    }
+
+    summary.enrichedCount = enrichedCount;
 
     return {
       summary,
       library: await repo.getLibrary(parsed.data.userId),
     };
   });
+
+  app.post('/api/imports/kindle', async (request, reply) => {
+    const parsed = importKindleSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Envie o conteúdo do My Clippings.txt.' });
+    }
+
+    const groups = parseKindleClippings(parsed.data.text);
+    if (groups.length === 0) {
+      return reply.status(400).send({ error: 'Nenhum destaque válido encontrado.' });
+    }
+
+    let booksTouched = 0;
+    let notesAdded = 0;
+
+    for (const group of groups) {
+      const ub = await repo.addBook(parsed.data.userId, {
+        title: group.title,
+        author: group.author,
+        format: 'ebook',
+        status: 'reading',
+      });
+      booksTouched += 1;
+
+      const existingTexts = new Set(ub.notes.map((n) => n.text.trim()));
+      for (const clip of group.clippings) {
+        if (existingTexts.has(clip.text.trim())) continue;
+        await repo.addNote(ub.id, {
+          content: clip.text,
+          page: clip.page,
+          isQuote: true,
+        });
+        notesAdded += 1;
+      }
+    }
+
+    return {
+      summary: { booksTouched, notesAdded, groupsCount: groups.length },
+      library: await repo.getLibrary(parsed.data.userId),
+    };
+  });
+
+  app.get<{ Querystring: { userId?: string } }>(
+    '/api/integrations/hardcover',
+    async (request) => {
+      const conn = await repo.getHardcoverConnection(request.query.userId);
+      return conn.status;
+    },
+  );
+
+  app.post('/api/integrations/hardcover/connect', async (request, reply) => {
+    const parsed = hardcoverConnectSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Informe seu token pessoal do Hardcover.' });
+    }
+
+    try {
+      const me = await verifyHardcoverToken(parsed.data.token);
+      const encrypted = encryptSecret(parsed.data.token.trim());
+      await repo.saveHardcoverConnection(parsed.data.userId, encrypted);
+      return { connected: true, username: me.username };
+    } catch (err) {
+      return reply.status(400).send({
+        error: err instanceof Error ? err.message : 'Não foi possível validar o token no Hardcover.',
+      });
+    }
+  });
+
+  app.post<{ Body: { userId?: string } }>(
+    '/api/integrations/hardcover/sync',
+    async (request, reply) => {
+      const userId = request.body?.userId;
+      const conn = await repo.getHardcoverConnection(userId);
+      if (!conn.encryptedToken) {
+        return reply.status(400).send({ error: 'Hardcover ainda não está conectado.' });
+      }
+
+      try {
+        const token = decryptSecret(conn.encryptedToken);
+        const rows = await fetchHardcoverBooks(token);
+        const summary = await repo.importCsvRows(userId, 'generic', 'hardcover-graphql', rows);
+        await repo.markHardcoverSynced(userId);
+        return {
+          summary,
+          library: await repo.getLibrary(userId),
+        };
+      } catch (err) {
+        return reply.status(502).send({
+          error: err instanceof Error ? err.message : 'Falha ao sincronizar com o Hardcover.',
+        });
+      }
+    },
+  );
 
   app.get<{ Querystring: { format?: string; userId?: string } }>(
     '/api/imports/export',

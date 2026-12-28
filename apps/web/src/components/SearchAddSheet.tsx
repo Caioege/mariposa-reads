@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookPlus, Loader2, Search, X } from 'lucide-react';
+import { BookPlus, Camera, Loader2, Search, X } from 'lucide-react';
 import type {
   AddBookPayload,
   BookSearchResult,
@@ -7,6 +7,7 @@ import type {
 } from '@mariposa/shared';
 import { getCoverProxyUrl, searchBooks } from '../lib/api';
 import { extractSpineColorsFromCover } from '../lib/colorExtract';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
 
 interface SearchAddSheetProps {
   onClose: () => void;
@@ -37,6 +38,7 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
   onToast,
 }) => {
   const [mode, setMode] = useState<'search' | 'manual'>('search');
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<ReadingStatus>('want_to_read');
   const [loading, setLoading] = useState(false);
@@ -44,7 +46,6 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
   const [results, setResults] = useState<BookSearchResult[]>([]);
   const [searched, setSearched] = useState(false);
 
-  // Manual form
   const [manualTitle, setManualTitle] = useState('');
   const [manualAuthor, setManualAuthor] = useState('');
   const [manualPages, setManualPages] = useState('280');
@@ -130,7 +131,10 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
         pages: Math.max(1, Number(manualPages) || 250),
         publisher: manualPublisher.trim() || 'Independente',
         coverUrl: manualCover.trim() || undefined,
-        isbn13: manualIsbn.replace(/\D/g, '').length === 13 ? manualIsbn.replace(/\D/g, '') : undefined,
+        isbn13:
+          manualIsbn.replace(/\D/g, '').length === 13
+            ? manualIsbn.replace(/\D/g, '')
+            : undefined,
         status,
         externalSource: 'manual',
       });
@@ -161,7 +165,6 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
           </button>
         </div>
 
-        {/* Mode toggle */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>
           <button
             type="button"
@@ -181,7 +184,6 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
           </button>
         </div>
 
-        {/* Default shelf status */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'center' }}>
           <span style={{ fontSize: 11.5, color: 'var(--text-muted)', marginRight: 2 }}>Salvar em:</span>
           {(
@@ -214,7 +216,7 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
                 e.preventDefault();
                 runSearch(query);
               }}
-              style={{ display: 'flex', gap: 8, marginBottom: 10 }}
+              style={{ display: 'flex', gap: 6, marginBottom: 10 }}
             >
               <div style={{ position: 'relative', flex: 1 }}>
                 <Search
@@ -226,7 +228,7 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Título, autor ou ISBN (ex: 9786580309313)"
+                  placeholder="Título, autor ou ISBN"
                   style={{
                     width: '100%',
                     padding: '11px 12px 11px 36px',
@@ -237,12 +239,21 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
                   }}
                 />
               </div>
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ width: 42, height: 42, borderRadius: 14, flexShrink: 0 }}
+                onClick={() => setScannerOpen(true)}
+                title="Escanear código de barras (ISBN)"
+                aria-label="Escanear código de barras"
+              >
+                <Camera size={18} color="var(--accent-amber)" />
+              </button>
               <button type="submit" className="btn-primary" disabled={loading}>
                 {loading ? <Loader2 size={16} className="spin" /> : 'Buscar'}
               </button>
             </form>
 
-            {/* Quick suggestions */}
             <div className="chip-row" style={{ marginBottom: 12 }}>
               {SUGGESTIONS.map((s) => (
                 <button
@@ -412,6 +423,17 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
               <BookPlus size={15} /> Salvar na estante
             </button>
           </form>
+        )}
+
+        {scannerOpen && (
+          <BarcodeScannerModal
+            onClose={() => setScannerOpen(false)}
+            onDetected={(isbn) => {
+              setScannerOpen(false);
+              onToast(`ISBN detectado: ${isbn}`);
+              runSearch(isbn);
+            }}
+          />
         )}
       </div>
     </div>

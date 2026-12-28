@@ -6,9 +6,12 @@ import { MemoryLibraryRepository } from './repositories/memoryRepo';
 import { PrismaLibraryRepository } from './repositories/prismaRepo';
 import type { LibraryRepository } from './repositories/types';
 import { registerHealthRoutes } from './routes/health';
+import { registerAuthRoutes } from './routes/auth';
 import { registerUserRoutes } from './routes/users';
 import { registerBookRoutes } from './routes/books';
 import { registerLibraryRoutes } from './routes/library';
+import { registerShelfRoutes } from './routes/shelves';
+import { registerStatsRoutes } from './routes/stats';
 import { registerImportRoutes } from './routes/imports';
 
 async function bootstrap() {
@@ -36,9 +39,12 @@ async function bootstrap() {
     databaseConnected: dbStatus.connected,
     message: dbStatus.message,
   });
+  registerAuthRoutes(app, repo);
   registerUserRoutes(app, repo);
   registerBookRoutes(app, repo);
   registerLibraryRoutes(app, repo);
+  registerShelfRoutes(app, repo);
+  registerStatsRoutes(app, repo);
   registerImportRoutes(app, repo);
 
   const port = Number(process.env.PORT ?? 3333);

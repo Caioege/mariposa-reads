@@ -71,6 +71,14 @@ export interface ShelfDefinition {
   filter: 'all' | 'favorites' | 'reading' | 'want_to_read' | 'read_2026' | 'dnf';
 }
 
+export interface CustomShelf {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  bookIds: string[]; // userBook IDs
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -82,6 +90,11 @@ export interface UserProfile {
   yearlyGoal: number;
   shelfTheme: string;
   streakDays: number;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: UserProfile;
 }
 
 export interface BuddyReadMember {
@@ -150,6 +163,51 @@ export interface ImportResultSummary {
   createdCount: number;
   updatedCount: number;
   failedCount: number;
+  enrichedCount?: number;
+}
+
+export interface KindleClippingItem {
+  text: string;
+  page?: number;
+  date?: string;
+}
+
+export interface KindleClippingGroup {
+  title: string;
+  author: string;
+  clippings: KindleClippingItem[];
+}
+
+export interface HardcoverStatus {
+  connected: boolean;
+  username?: string;
+  lastSyncedAt?: string;
+}
+
+export interface ReadingCalendarBook {
+  id: string;
+  title: string;
+  author: string;
+  coverUrl?: string;
+  spineColor: string;
+  rating: number | null;
+  finishedAt?: string;
+}
+
+export interface ReadingStatsResponse {
+  year: number;
+  totalBooks: number;
+  totalPages: number;
+  totalMinutes: number;
+  sessionsCount: number;
+  averageRating: number | null;
+  topGenres: { name: string; count: number }[];
+  longestBook?: { title: string; pages: number };
+  monthlyCalendar: {
+    month: number;
+    label: string;
+    books: ReadingCalendarBook[];
+  }[];
 }
 
 export interface BookSearchResult {
@@ -226,5 +284,6 @@ export interface LibraryResponse {
   storage: 'mysql' | 'memory';
   user: UserProfile;
   books: UserBook[];
+  shelves: CustomShelf[];
   buddyReads: BuddyRead[];
 }

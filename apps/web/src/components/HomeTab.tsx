@@ -11,6 +11,9 @@ import {
   Target,
   Search,
   Database,
+  Timer,
+  UserCircle2,
+  Calendar,
 } from 'lucide-react';
 import type { ApiHealth, BuddyRead, UserBook, UserProfile } from '@mariposa/shared';
 import { BrandLogo } from './BrandLogo';
@@ -24,9 +27,12 @@ interface HomeTabProps {
   onSwitchUser: (userId: string) => void;
   health: ApiHealth | null;
   books: UserBook[];
-  buddyRead: BuddyRead | null;
+  buddyReads: BuddyRead[];
   onSelectBook: (item: UserBook) => void;
   onQuickProgress: (userBookId: string, deltaPages: number) => void;
+  onOpenTimer: (item: UserBook) => void;
+  onOpenStats: () => void;
+  onOpenAuth: () => void;
   onOpenSearch: () => void;
   onGoToShelf: () => void;
 }
@@ -39,9 +45,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   onSwitchUser,
   health,
   books,
-  buddyRead,
+  buddyReads,
   onSelectBook,
   onQuickProgress,
+  onOpenTimer,
+  onOpenStats,
+  onOpenAuth,
   onOpenSearch,
   onGoToShelf,
 }) => {
@@ -72,9 +81,17 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           <button
             type="button"
             className="icon-btn"
+            onClick={onOpenAuth}
+            aria-label="Conta e login"
+            title="Conta / login"
+          >
+            <UserCircle2 size={18} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
             onClick={onToggleTheme}
-            aria-label="Alternar tema Meia-Noite ou Papel"
-            title={theme === 'dark' ? 'Mudar para Tema Papel' : 'Mudar para Tema Meia-Noite'}
+            aria-label="Alternar tema"
           >
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
@@ -83,8 +100,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
       {/* Profile switcher + DB status */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {users.map((u) => {
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
+          {users.slice(0, 3).map((u) => {
             const active = u.id === user.id;
             return (
               <button
@@ -120,21 +137,29 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         </div>
         <h1 className="greeting-title">Só mais um capítulo sob a luz?</h1>
         <p className="greeting-desc">
-          Você está em uma sequência de{' '}
-          <strong style={{ color: 'var(--accent-amber)' }}>
-            {user.streakDays} dias
-          </strong>{' '}
-          lendo. Adicione livros reais por título ou ISBN.
+          Sequência de <strong style={{ color: 'var(--accent-amber)' }}>{user.streakDays} dias</strong>.
+          Use o cronômetro Modo Abajur ou escaneie o ISBN da contracapa.
         </p>
-        <button
-          type="button"
-          className="btn-secondary"
-          style={{ marginTop: 12, fontSize: 12 }}
-          onClick={onOpenSearch}
-        >
-          <Search size={14} color="var(--accent-amber)" />
-          Buscar livro nas APIs públicas
-        </button>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ fontSize: 12 }}
+            onClick={onOpenSearch}
+          >
+            <Search size={14} color="var(--accent-amber)" />
+            Buscar / ISBN
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ fontSize: 12 }}
+            onClick={onOpenStats}
+          >
+            <Calendar size={14} color="var(--accent-iris)" />
+            Retrospectiva
+          </button>
+        </div>
       </section>
 
       {/* Lendo Agora */}
@@ -198,13 +223,22 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
                       <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                        pág. {item.currentPage} / {item.book.pages}
+                        pág. {item.currentPage}/{item.book.pages}
                       </span>
-                      <div style={{ display: 'flex', gap: 6 }}>
+                      <div style={{ display: 'flex', gap: 5 }}>
                         <button
                           type="button"
                           className="btn-secondary"
-                          style={{ padding: '4px 10px', minHeight: 28, fontSize: 11.5 }}
+                          style={{ padding: '4px 8px', minHeight: 28, fontSize: 11 }}
+                          onClick={() => onOpenTimer(item)}
+                          title="Modo Abajur"
+                        >
+                          <Timer size={12} color="var(--accent-amber)" />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          style={{ padding: '4px 9px', minHeight: 28, fontSize: 11.5 }}
                           onClick={() => onQuickProgress(item.id, 15)}
                         >
                           <Plus size={12} /> 15
@@ -212,7 +246,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                         <button
                           type="button"
                           className="btn-primary"
-                          style={{ padding: '4px 11px', minHeight: 28, fontSize: 11.5 }}
+                          style={{ padding: '4px 10px', minHeight: 28, fontSize: 11.5 }}
                           onClick={() => onQuickProgress(item.id, 30)}
                         >
                           <Plus size={12} /> 30
@@ -236,7 +270,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       </div>
 
       {/* Leitura a Dois */}
-      {buddyRead && (
+      {buddyReads.length > 0 && (
         <>
           <div className="section-header">
             <h2 className="section-title">Leitura a Dois</h2>
@@ -245,111 +279,115 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </span>
           </div>
 
-          <section
-            className="surface-card"
-            style={{
-              background:
-                'radial-gradient(circle at 95% 0%, var(--accent-iris-soft), transparent 55%), var(--bg-surface)',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div>
-                <div className="serif" style={{ fontSize: 16, fontWeight: 600 }}>
-                  {buddyRead.book.title}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  {buddyRead.members.map((m) => m.name).join(' & ')} • sem spoilers
-                </div>
-              </div>
-              <div style={{ display: 'flex' }}>
-                {buddyRead.members.map((m, idx) => (
-                  <span
-                    key={m.id}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: '50%',
-                      background: m.color,
-                      color: m.initials === 'C' ? '#17120C' : '#FFFFFF',
-                      fontWeight: 700,
-                      fontSize: 12,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginLeft: idx === 0 ? 0 : -9,
-                      border: '2px solid var(--bg-surface)',
-                    }}
-                  >
-                    {m.initials}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-              {buddyRead.members.map((m) => {
-                const mPct = Math.min(100, Math.round((m.currentPage / buddyRead.book.pages) * 100));
-                const isPartner = m.id !== user.id;
-                return (
-                  <div key={m.id}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
-                      <span>{m.name}</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {buddyReads.map((br) => (
+              <section
+                key={br.id}
+                className="surface-card"
+                style={{
+                  background:
+                    'radial-gradient(circle at 95% 0%, var(--accent-iris-soft), transparent 55%), var(--bg-surface)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <div>
+                    <div className="serif" style={{ fontSize: 16, fontWeight: 600 }}>
+                      {br.book.title}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      {br.members.map((m) => m.name).join(' & ')} • sem spoilers
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex' }}>
+                    {br.members.map((m, idx) => (
                       <span
-                        className="mono"
-                        style={{ color: isPartner ? 'var(--accent-iris)' : 'var(--accent-amber)' }}
+                        key={m.id}
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: '50%',
+                          background: m.color,
+                          color: m.initials === 'C' ? '#17120C' : '#FFFFFF',
+                          fontWeight: 700,
+                          fontSize: 12,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginLeft: idx === 0 ? 0 : -9,
+                          border: '2px solid var(--bg-surface)',
+                        }}
                       >
-                        pág. {m.currentPage} ({mPct}%)
+                        {m.initials}
                       </span>
-                    </div>
-                    <div className="progress-track">
-                      <div
-                        className={`progress-fill ${isPartner ? 'iris' : ''}`}
-                        style={{ width: `${mPct}%` }}
-                      />
-                    </div>
+                    ))}
                   </div>
-                );
-              })}
-            </div>
+                </div>
 
-            {/* Real spoiler-filtered notes */}
-            {buddyRead.notes && buddyRead.notes.length > 0 && (
-              <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                {buddyRead.notes.map((n) => (
-                  <div
-                    key={n.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 8,
-                      padding: '8px 10px',
-                      borderRadius: 12,
-                      background: n.unlocked ? 'var(--accent-sage-soft)' : 'var(--accent-iris-soft)',
-                      color: n.unlocked ? 'var(--text-primary)' : 'var(--accent-iris)',
-                      fontSize: 12,
-                    }}
-                  >
-                    {n.unlocked ? (
-                      <Unlock size={13} color="var(--accent-sage)" style={{ marginTop: 2, flexShrink: 0 }} />
-                    ) : (
-                      <Lock size={13} style={{ marginTop: 2, flexShrink: 0 }} />
-                    )}
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.85, marginBottom: n.unlocked ? 2 : 0 }}>
-                        {n.authorName} · pág. {n.page}
-                        {!n.unlocked && ' — selada até você chegar lá'}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                  {br.members.map((m) => {
+                    const mPct = Math.min(100, Math.round((m.currentPage / br.book.pages) * 100));
+                    const isPartner = m.id !== user.id;
+                    return (
+                      <div key={m.id}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
+                          <span>{m.name}</span>
+                          <span
+                            className="mono"
+                            style={{ color: isPartner ? 'var(--accent-iris)' : 'var(--accent-amber)' }}
+                          >
+                            pág. {m.currentPage} ({mPct}%)
+                          </span>
+                        </div>
+                        <div className="progress-track">
+                          <div
+                            className={`progress-fill ${isPartner ? 'iris' : ''}`}
+                            style={{ width: `${mPct}%` }}
+                          />
+                        </div>
                       </div>
-                      {n.unlocked && <div>{n.content}</div>}
-                    </div>
+                    );
+                  })}
+                </div>
+
+                {br.notes && br.notes.length > 0 && (
+                  <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                    {br.notes.map((n) => (
+                      <div
+                        key={n.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                          padding: '8px 10px',
+                          borderRadius: 12,
+                          background: n.unlocked ? 'var(--accent-sage-soft)' : 'var(--accent-iris-soft)',
+                          color: n.unlocked ? 'var(--text-primary)' : 'var(--accent-iris)',
+                          fontSize: 12,
+                        }}
+                      >
+                        {n.unlocked ? (
+                          <Unlock size={13} color="var(--accent-sage)" style={{ marginTop: 2, flexShrink: 0 }} />
+                        ) : (
+                          <Lock size={13} style={{ marginTop: 2, flexShrink: 0 }} />
+                        )}
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.85, marginBottom: n.unlocked ? 2 : 0 }}>
+                            {n.authorName} · pág. {n.page}
+                            {!n.unlocked && ' — selada até você chegar lá'}
+                          </div>
+                          {n.unlocked && <div>{n.content}</div>}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                )}
+              </section>
+            ))}
+          </div>
         </>
       )}
 
-      {/* Meta 2026 */}
+      {/* Meta 2026 (opens Retrospective) */}
       <div className="section-header">
         <h2 className="section-title">Meta de 2026</h2>
         <span className="tag-badge sage">
@@ -357,7 +395,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         </span>
       </div>
 
-      <section className="surface-card">
+      <button
+        type="button"
+        className="surface-card"
+        onClick={onOpenStats}
+        style={{ width: '100%', textAlign: 'left', cursor: 'pointer' }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div
@@ -382,7 +425,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 </span>
               </div>
               <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                {totalPagesRead.toLocaleString('pt-BR')} páginas lidas
+                {totalPagesRead.toLocaleString('pt-BR')} páginas • ver calendário →
               </div>
             </div>
           </div>
@@ -393,7 +436,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         <div className="progress-track">
           <div className="progress-fill sage" style={{ width: `${goalPct}%` }} />
         </div>
-      </section>
+      </button>
     </div>
   );
 };

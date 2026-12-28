@@ -16,17 +16,34 @@ import type {
   BookSearchResult,
   BuddyRead,
   BuddyReadNoteItem,
+  CustomShelf,
+  HardcoverStatus,
   ImportPreviewRow,
   ImportResultSummary,
   ImportSource,
   LibraryResponse,
   ReadingNote,
+  ReadingStatsResponse,
   ReadingStatus,
   UpdateUserBookPayload,
   UserBook,
   UserProfile,
 } from '@mariposa/shared';
-import type { AddNoteInput, CreateUserInput, LibraryRepository } from './types';
+import { hashPassword, verifyPassword } from '../lib/auth';
+import type { AddNoteInput, CreateUserInput, LibraryRepository, LogSessionInput } from './types';
+
+const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+function slugify(text: string): string {
+  return (
+    text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || `prateleira-${Date.now()}`
+  );
+}
 
 function toPrismaStatus(status: ReadingStatus): PrismaReadingStatus {
   const map: Record<ReadingStatus, PrismaReadingStatus> = {
@@ -100,23 +117,27 @@ function mapPrismaUser(user: {
   };
 }
 
-function mapPrismaBook(book: {
-  id: string;
-  isbn13: string | null;
-  isbn10: string | null;
-  title: string;
-  author: string;
-  publisher: string | null;
-  publishedYear: number | null;
-  pages: number | null;
-  synopsis: string | null;
-  coverUrl: string | null;
-  genres: unknown;
-  spineColor: string;
-  spineAccent: string;
-  externalSource: string | null;
-  externalId: string | null;
-}, overrideSpineColor?: string | null, overrideSpineAccent?: string | null): UserBook['book'] {
+function mapPrismaBook(
+  book: {
+    id: string;
+    isbn13: string | null;
+    isbn10: string | null;
+    title: string;
+    author: string;
+    publisher: string | null;
+    publishedYear: number | null;
+    pages: number | null;
+    synopsis: string | null;
+    coverUrl: string | null;
+    genres: unknown;
+    spineColor: string;
+    spineAccent: string;
+    externalSource: string | null;
+    externalId: string | null;
+  },
+  overrideSpineColor?: string | null,
+  overrideSpineAccent?: string | null,
+): UserBook['book'] {
   const style = pickFallbackBookStyle(`${book.title}:${book.author}`);
   const spineColor = overrideSpineColor || book.spineColor || style.spineColor;
   const genres = Array.isArray(book.genres)
@@ -165,39 +186,42 @@ export class PrismaLibraryRepository implements LibraryRepository {
         name: 'Caio',
         handle: '@caio.mariposa',
         email: 'caio@mariposa.local',
-        passwordHash: 'local-only',
+        passwordHash: hashPassword('mariposa123'),
         bio: 'Lendo de madrugada sob o abajur.',
       },
     });
   }
 
-  private mapUserBook(row: {
-    id: string;
-    bookId: string;
-    status: PrismaReadingStatus;
-    format: PrismaBookFormat;
-    currentPage: number;
-    rating: { toNumber(): number } | null;
-    readCount: number;
-    isFavorite: boolean;
-    favoriteRank: number | null;
-    review: string | null;
-    moods: unknown;
-    spineColor: string | null;
-    spineAccent: string | null;
-    startedAt: Date | null;
-    finishedAt: Date | null;
-    book: Parameters<typeof mapPrismaBook>[0];
-    notes: Array<{
+  private mapUserBook(
+    row: {
       id: string;
-      content: string;
-      page: number | null;
-      isQuote: boolean;
-      isPrivate: boolean;
-      spoilerPage: number | null;
-      createdAt: Date;
-    }>;
-  }): UserBook {
+      bookId: string;
+      status: PrismaReadingStatus;
+      format: PrismaBookFormat;
+      currentPage: number;
+      rating: { toNumber(): number } | null;
+      readCount: number;
+      isFavorite: boolean;
+      favoriteRank: number | null;
+      review: string | null;
+      moods: unknown;
+      spineColor: string | null;
+      spineAccent: string | null;
+      startedAt: Date | null;
+      finishedAt: Date | null;
+      book: Parameters<typeof mapPrismaBook>[0];
+      notes: Array<{
+        id: string;
+        content: string;
+        page: number | null;
+        isQuote: boolean;
+        isPrivate: boolean;
+        spoilerPage: number | null;
+        createdAt: Date;
+      }>;
+    },
+    shelfNames: string[] = [],
+  ): UserBook {
     const moods = Array.isArray(row.moods)
       ? row.moods.filter((m): m is string => typeof m === 'string')
       : [];
@@ -214,7 +238,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
       readCount: row.readCount,
       isFavorite: row.isFavorite,
       favoriteRank: row.favoriteRank ?? undefined,
-      customShelves: [],
+      customShelves: shelfNames,
       moods,
       startedAt: row.startedAt ? row.startedAt.toISOString().slice(0, 10) : undefined,
       finishedAt: row.finishedAt ? row.finishedAt.toISOString().slice(0, 10) : undefined,
@@ -238,6 +262,44 @@ export class PrismaLibraryRepository implements LibraryRepository {
     return users.map(mapPrismaUser);
   }
 
+  async getUserById(id: string): Promise<UserProfile | null> {
+    const found = await this.prisma.user.findUnique({ where: { id } });
+    return found ? mapPrismaUser(found) : null;
+  }
+
+  async authenticateUser(identifier: string, password: string): Promise<UserProfile | null> {
+    const clean = identifier.trim();
+    const withAt = clean.startsWith('@') ? clean : `@${clean}`;
+    const user = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ email: clean }, { handle: clean }, { handle: withAt }],
+      },
+    });
+    if (!user) return null;
+    return verifyPassword(password, user.passwordHash) ? mapPrismaUser(user) : null;
+  }
+
+  async registerUser(input: CreateUserInput & { password: string }): Promise<UserProfile> {
+    const handle = input.handle.startsWith('@') ? input.handle : `@${input.handle}`;
+    const existing = await this.prisma.user.findFirst({
+      where: { OR: [{ email: input.email }, { handle }] },
+    });
+    if (existing) {
+      throw new Error('E-mail ou @handle já cadastrado.');
+    }
+    const created = await this.prisma.user.create({
+      data: {
+        name: input.name,
+        handle,
+        email: input.email,
+        passwordHash: hashPassword(input.password),
+        bio: input.bio ?? 'Novo leitor no Mariposa.',
+        yearlyGoal: input.yearlyGoal ?? 24,
+      },
+    });
+    return mapPrismaUser(created);
+  }
+
   async createUser(input: CreateUserInput): Promise<UserProfile> {
     const handle = input.handle.startsWith('@') ? input.handle : `@${input.handle}`;
     const created = await this.prisma.user.create({
@@ -245,7 +307,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
         name: input.name,
         handle,
         email: input.email,
-        passwordHash: 'local-only',
+        passwordHash: hashPassword(input.password ?? 'mariposa123'),
         bio: input.bio ?? 'Novo leitor no Mariposa.',
         yearlyGoal: input.yearlyGoal ?? 24,
       },
@@ -273,22 +335,37 @@ export class PrismaLibraryRepository implements LibraryRepository {
 
   async getLibrary(userId?: string): Promise<LibraryResponse> {
     const user = await this.resolveUserRecord(userId);
-    const rows = await this.prisma.userBook.findMany({
-      where: { userId: user.id },
-      include: {
-        book: true,
-        notes: { orderBy: { createdAt: 'desc' } },
-      },
-      orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
-    });
+    const [rows, shelfRows, buddyRows] = await Promise.all([
+      this.prisma.userBook.findMany({
+        where: { userId: user.id },
+        include: {
+          book: true,
+          notes: { orderBy: { createdAt: 'desc' } },
+        },
+        orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
+      }),
+      this.prisma.shelf.findMany({
+        where: { userId: user.id },
+        include: { items: true },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      }),
+      this.prisma.buddyRead.findMany({
+        where: { isActive: true, members: { some: { userId: user.id } } },
+        include: {
+          book: true,
+          members: { include: { user: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
 
-    const buddyRows = await this.prisma.buddyRead.findMany({
-      where: { isActive: true, members: { some: { userId: user.id } } },
-      include: {
-        book: true,
-        members: { include: { user: true } },
-      },
-    });
+    const shelves: CustomShelf[] = shelfRows.map((s) => ({
+      id: s.id,
+      name: s.name,
+      slug: s.slug,
+      description: s.description ?? undefined,
+      bookIds: s.items.map((it) => it.userBookId),
+    }));
 
     const buddyReads: BuddyRead[] = [];
     for (const br of buddyRows) {
@@ -346,7 +423,13 @@ export class PrismaLibraryRepository implements LibraryRepository {
     return {
       storage: 'mysql',
       user: mapPrismaUser(user),
-      books: rows.map((r) => this.mapUserBook(r)),
+      books: rows.map((r) =>
+        this.mapUserBook(
+          r,
+          shelves.filter((s) => s.bookIds.includes(r.id)).map((s) => s.name),
+        ),
+      ),
+      shelves,
       buddyReads,
     };
   }
@@ -427,7 +510,10 @@ export class PrismaLibraryRepository implements LibraryRepository {
     } else if (!book.coverUrl && payload.coverUrl) {
       book = await this.prisma.book.update({
         where: { id: book.id },
-        data: { coverUrl: payload.coverUrl },
+        data: {
+          coverUrl: payload.coverUrl,
+          pages: book.pages ?? payload.pages ?? null,
+        },
       });
     }
 
@@ -478,6 +564,22 @@ export class PrismaLibraryRepository implements LibraryRepository {
     });
     if (!existing) return null;
 
+    // Exclusividade da posição no Top 4
+    if (
+      typeof payload.favoriteRank === 'number' &&
+      payload.favoriteRank >= 1 &&
+      payload.favoriteRank <= 4
+    ) {
+      await this.prisma.userBook.updateMany({
+        where: {
+          userId: existing.userId,
+          favoriteRank: payload.favoriteRank,
+          NOT: { id: userBookId },
+        },
+        data: { favoriteRank: null },
+      });
+    }
+
     const totalPages = existing.book.pages ?? 260;
     const nextStatus = payload.status ?? fromPrismaStatus(existing.status);
     const nextPage =
@@ -503,7 +605,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
         currentPage: nextPage,
         progressPct,
         rating: payload.rating !== undefined ? payload.rating : undefined,
-        isFavorite: payload.isFavorite,
+        isFavorite:
+          payload.favoriteRank && payload.favoriteRank >= 1 ? true : payload.isFavorite,
         favoriteRank: payload.favoriteRank !== undefined ? payload.favoriteRank : undefined,
         review: payload.review !== undefined ? payload.review : undefined,
         spineColor: payload.spineColor,
@@ -535,7 +638,6 @@ export class PrismaLibraryRepository implements LibraryRepository {
       });
     }
 
-    // Atualiza progresso em leituras conjuntas (BuddyRead)
     await this.prisma.buddyReadMember.updateMany({
       where: {
         userId: existing.userId,
@@ -593,9 +695,118 @@ export class PrismaLibraryRepository implements LibraryRepository {
     }
   }
 
+  async createShelf(
+    userId: string | undefined,
+    input: { name: string; description?: string },
+  ): Promise<CustomShelf> {
+    const user = await this.resolveUserRecord(userId);
+    const baseSlug = slugify(input.name);
+    const existing = await this.prisma.shelf.findUnique({
+      where: { userId_slug: { userId: user.id, slug: baseSlug } },
+    });
+    const slug = existing ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+    const count = await this.prisma.shelf.count({ where: { userId: user.id } });
+
+    const created = await this.prisma.shelf.create({
+      data: {
+        userId: user.id,
+        name: input.name,
+        slug,
+        description: input.description ?? null,
+        sortOrder: count,
+      },
+    });
+
+    return {
+      id: created.id,
+      name: created.name,
+      slug: created.slug,
+      description: created.description ?? undefined,
+      bookIds: [],
+    };
+  }
+
+  async deleteShelf(_userId: string | undefined, shelfId: string): Promise<boolean> {
+    try {
+      await this.prisma.shelf.delete({ where: { id: shelfId } });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async toggleBookInShelf(shelfId: string, userBookId: string): Promise<CustomShelf | null> {
+    const shelf = await this.prisma.shelf.findUnique({
+      where: { id: shelfId },
+      include: { items: true },
+    });
+    if (!shelf) return null;
+
+    const existing = shelf.items.find((it) => it.userBookId === userBookId);
+    if (existing) {
+      await this.prisma.shelfItem.delete({ where: { id: existing.id } });
+    } else {
+      await this.prisma.shelfItem.create({
+        data: { shelfId, userBookId, position: shelf.items.length },
+      });
+    }
+
+    const updated = await this.prisma.shelf.findUnique({
+      where: { id: shelfId },
+      include: { items: true },
+    });
+    if (!updated) return null;
+
+    return {
+      id: updated.id,
+      name: updated.name,
+      slug: updated.slug,
+      description: updated.description ?? undefined,
+      bookIds: updated.items.map((it) => it.userBookId),
+    };
+  }
+
   async createBuddyRead(bookId: string, memberUserIds: string[]): Promise<BuddyRead | null> {
     const book = await this.prisma.book.findUnique({ where: { id: bookId } });
     if (!book) return null;
+
+    const existing = await this.prisma.buddyRead.findFirst({
+      where: { bookId, isActive: true },
+      include: { book: true, members: { include: { user: true } } },
+    });
+    if (existing) {
+      return {
+        id: existing.id,
+        book: mapPrismaBook(existing.book),
+        members: existing.members.map((m) => ({
+          id: m.userId,
+          name: m.user.name,
+          handle: m.user.handle,
+          initials: m.user.name.slice(0, 1).toUpperCase(),
+          color: m.user.handle.includes('ana') ? '#9B7EDE' : '#F2A93B',
+          currentPage: m.currentPage,
+          lastUpdate: 'sincronizado',
+        })),
+        lockedNotesCount: 0,
+        nextUnlockPage: 0,
+        recentReaction: 'Leitura a dois ativa!',
+        notes: [],
+      };
+    }
+
+    // Garante que todos os membros tenham o livro na estante
+    for (const uid of memberUserIds) {
+      await this.addBook(uid, {
+        title: book.title,
+        author: book.author,
+        isbn13: book.isbn13 ?? undefined,
+        pages: book.pages ?? 260,
+        publisher: book.publisher ?? undefined,
+        coverUrl: book.coverUrl ?? undefined,
+        spineColor: book.spineColor,
+        status: 'reading',
+      });
+    }
 
     const inviteCode = `MRP-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
     const created = await this.prisma.buddyRead.create({
@@ -631,11 +842,117 @@ export class PrismaLibraryRepository implements LibraryRepository {
     };
   }
 
+  async logReadingSession(
+    userId: string | undefined,
+    input: LogSessionInput,
+  ): Promise<{ id: string; userBook: UserBook | null }> {
+    const user = await this.resolveUserRecord(userId);
+    const created = await this.prisma.readingSession.create({
+      data: {
+        userId: user.id,
+        userBookId: input.userBookId,
+        startPage: input.startPage,
+        endPage: input.endPage,
+        durationMinutes: input.durationMinutes,
+        note: input.note ?? null,
+      },
+    });
+
+    const userBook = await this.updateUserBook(input.userBookId, {
+      currentPage: input.endPage,
+      status: 'reading',
+    });
+
+    return { id: created.id, userBook };
+  }
+
+  async getReadingStats(userId: string | undefined, year: number): Promise<ReadingStatsResponse> {
+    const user = await this.resolveUserRecord(userId);
+    const start = new Date(`${year}-01-01T00:00:00.000Z`);
+    const end = new Date(`${year + 1}-01-01T00:00:00.000Z`);
+
+    const [readRows, sessions] = await Promise.all([
+      this.prisma.userBook.findMany({
+        where: {
+          userId: user.id,
+          status: 'READ',
+          finishedAt: { gte: start, lt: end },
+        },
+        include: { book: true },
+        orderBy: { finishedAt: 'asc' },
+      }),
+      this.prisma.readingSession.findMany({
+        where: { userId: user.id, readAt: { gte: start, lt: end } },
+      }),
+    ]);
+
+    const totalPages = readRows.reduce((s, r) => s + (r.book.pages ?? 0), 0);
+    const rated = readRows.filter((r) => r.rating !== null);
+    const averageRating =
+      rated.length > 0
+        ? Math.round(
+            (rated.reduce((s, r) => s + (r.rating?.toNumber() ?? 0), 0) / rated.length) * 10,
+          ) / 10
+        : null;
+
+    const genreCount = new Map<string, number>();
+    readRows.forEach((r) => {
+      if (Array.isArray(r.book.genres)) {
+        r.book.genres.forEach((g) => {
+          if (typeof g === 'string' && g.trim()) {
+            genreCount.set(g, (genreCount.get(g) ?? 0) + 1);
+          }
+        });
+      }
+    });
+    const topGenres = Array.from(genreCount.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([name, count]) => ({ name, count }));
+
+    const longest = readRows.slice().sort((a, b) => (b.book.pages ?? 0) - (a.book.pages ?? 0))[0];
+    const totalMinutes = sessions.reduce((s, item) => s + (item.durationMinutes ?? 0), 0);
+
+    const monthlyCalendar = MONTH_LABELS.map((label, idx) => {
+      const month = idx + 1;
+      return {
+        month,
+        label,
+        books: readRows
+          .filter((r) => r.finishedAt && r.finishedAt.getUTCMonth() + 1 === month)
+          .map((r) => ({
+            id: r.id,
+            title: r.book.title,
+            author: r.book.author,
+            coverUrl: r.book.coverUrl ?? undefined,
+            spineColor: r.spineColor || r.book.spineColor,
+            rating: r.rating ? r.rating.toNumber() : null,
+            finishedAt: r.finishedAt ? r.finishedAt.toISOString().slice(0, 10) : undefined,
+          })),
+      };
+    });
+
+    return {
+      year,
+      totalBooks: readRows.length,
+      totalPages,
+      totalMinutes,
+      sessionsCount: sessions.length,
+      averageRating,
+      topGenres,
+      longestBook: longest
+        ? { title: longest.book.title, pages: longest.book.pages ?? 0 }
+        : undefined,
+      monthlyCalendar,
+    };
+  }
+
   async importCsvRows(
     userId: string | undefined,
     source: ImportSource,
     fileName: string | undefined,
     rows: ImportPreviewRow[],
+    enrichedCount = 0,
   ): Promise<ImportResultSummary> {
     const user = await this.resolveUserRecord(userId);
     let createdCount = 0;
@@ -692,6 +1009,50 @@ export class PrismaLibraryRepository implements LibraryRepository {
       createdCount,
       updatedCount,
       failedCount,
+      enrichedCount,
     };
+  }
+
+  async getHardcoverConnection(
+    userId: string | undefined,
+  ): Promise<{ status: HardcoverStatus; encryptedToken?: string }> {
+    const user = await this.resolveUserRecord(userId);
+    const conn = await this.prisma.externalConnection.findUnique({
+      where: { userId_provider: { userId: user.id, provider: 'HARDCOVER' } },
+    });
+    if (!conn) return { status: { connected: false } };
+    return {
+      status: {
+        connected: conn.syncEnabled,
+        lastSyncedAt: conn.lastSyncedAt ? conn.lastSyncedAt.toISOString() : undefined,
+      },
+      encryptedToken: conn.encryptedToken,
+    };
+  }
+
+  async saveHardcoverConnection(
+    userId: string | undefined,
+    encryptedToken: string,
+  ): Promise<HardcoverStatus> {
+    const user = await this.resolveUserRecord(userId);
+    await this.prisma.externalConnection.upsert({
+      where: { userId_provider: { userId: user.id, provider: 'HARDCOVER' } },
+      update: { encryptedToken, syncEnabled: true },
+      create: {
+        userId: user.id,
+        provider: 'HARDCOVER',
+        encryptedToken,
+        syncEnabled: true,
+      },
+    });
+    return { connected: true };
+  }
+
+  async markHardcoverSynced(userId: string | undefined): Promise<void> {
+    const user = await this.resolveUserRecord(userId);
+    await this.prisma.externalConnection.updateMany({
+      where: { userId: user.id, provider: 'HARDCOVER' },
+      data: { lastSyncedAt: new Date() },
+    });
   }
 }

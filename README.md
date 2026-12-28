@@ -137,10 +137,10 @@ O logotipo une a silhueta da **mariposa**, **asas superiores em forma de livro a
 
 | Fase | Status | Entregas principais |
 | :--- | :---: | :--- |
-| **Fase 0 — Fundação & Branding** | ✅ Concluída | Docs completas, logos SVG, design tokens, parser CSV, schema MySQL (Prisma) e protótipo interativo mobile-first. |
-| **Fase 1 — MVP Real (Web PWA + MySQL)** | 🟡 Próxima | API Fastify + Prisma conectada ao `MySQL80` local, auth simples, busca BrasilAPI + Google Books e estante persistida. |
-| **Fase 2 — Social, Casal & Sync** | ⚪ Planejada | Modo Casal completo, importadores no backend, sync GraphQL com Hardcover e retrospectiva anual/mensal. |
-| **Fase 3 — App Nativo (Expo)** | ⚪ Planejada | Reaproveitar `packages/*` no React Native, scanner de código de barras (ISBN), widgets e notificações gentis. |
+| **Fase 0 — Fundação & Branding** | ✅ Concluída | Docs completas, logos SVG, design tokens, parser CSV e protótipo interativo mobile-first. |
+| **Fase 1 — MVP Real (Web PWA + MySQL)** | ✅ Concluída | API Fastify + Prisma conectada ao `MySQL80`, busca real (BrasilAPI + Google Books + Open Library) e proxy de capas sem CORS. |
+| **Fase 2 — Social, Casal & Sync** | ✅ Concluída | Login/cadastro real (`scrypt` + HMAC), prateleiras customizadas, Top 4 editável, Leitura a Dois, Scanner ISBN, Modo Abajur, Retrospectiva PNG, Kindle `My Clippings.txt` e Hardcover GraphQL Sync. |
+| **Fase 3 — App Nativo (Expo)** | ✅ Concluída | App React Native em `apps/mobile` reaproveitando `@mariposa/design-tokens` e `@mariposa/shared`, com scanner nativo `expo-camera` e estante de lombadas. |
 
 <details>
 <summary><strong>📂 Ver estrutura do monorepo (Web → React Native)</strong></summary>
@@ -184,14 +184,18 @@ mariposa/
 Pré-requisitos: **Node.js 20+** e **npm**.
 
 ```bash
-# 1. Instalar dependências do protótipo
-npm install --workspace=@mariposa/web
+# 1. Instalar dependências (API + Web)
+npm install
 
-# 2. Subir o app mobile-first em modo desenvolvimento
+# 2. Aplicar schema e seed no MySQL 8.0 (após criar apps/api/.env)
+npm run db:setup
+
+# 3. Subir API + Web PWA juntos
 npm run dev
 
-# 3. Validar TypeScript e gerar build de produção
-npm run build
+# 4. Rodar o app nativo (Expo Go no celular)
+npm --prefix apps/mobile install --legacy-peer-deps
+npm run dev:mobile
 ```
 
 > **Dica de visualização:** no desktop o app aparece em uma moldura de celular interativa (com botão para expandir ou alternar entre **Meia-Noite** e **Papel**). Você também pode usar `?tab=shelf`, `?tab=brand`, `?theme=light` ou `?studio=1` na URL.
