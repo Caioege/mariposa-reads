@@ -13,4 +13,5 @@ coverage/
 *.tsbuildinfo
 .cache/
 apps/api/.cache/
+apps/api/uploads/
 logs/

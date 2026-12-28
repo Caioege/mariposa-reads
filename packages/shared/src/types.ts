@@ -89,10 +89,12 @@ export interface UserProfile {
   email?: string;
   bio: string;
   initials: string;
+  avatarUrl?: string;
   accentColor: string;
   yearlyGoal: number;
   shelfTheme: string;
   theme?: 'dark' | 'light';
+  bookendTheme?: string;
   streakDays: number;
 }
 
@@ -111,6 +113,7 @@ export interface BuddyReadMember {
   name: string;
   handle: string;
   initials: string;
+  avatarUrl?: string;
   color: string;
   currentPage: number;
   lastUpdate: string;
@@ -309,6 +312,7 @@ export interface FeedActor {
   name: string;
   handle: string;
   initials: string;
+  avatarUrl?: string;
   accentColor: string;
 }
 

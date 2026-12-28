@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   BookOpen,
@@ -39,6 +40,8 @@ import {
 import { BookCover } from './BookCover';
 import { StarRating } from './StarRating';
 import { SpoilerBlock } from './SpoilerBlock';
+import { UserAvatar } from './UserAvatar';
+import { useSheetGesture } from '../lib/useSheetGesture';
 
 interface BookProfileSheetProps {
   bookId: string;
@@ -121,6 +124,7 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
   const [openCommentsFor, setOpenCommentsFor] = useState<string | null>(null);
   const [coverExpanded, setCoverExpanded] = useState(false);
   const [lightboxImgFailed, setLightboxImgFailed] = useState(false);
+  const gesture = useSheetGesture({ onClose, expandable: true });
 
   useEffect(() => {
     setCoverExpanded(false);
@@ -265,9 +269,10 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
   return (
     <div className="sheet-overlay" onClick={onClose}>
       <div
-        className="sheet-panel full"
+        className={`sheet-panel sheet-expandable ${gesture.expanded ? 'expanded' : ''}`}
         onClick={(e) => e.stopPropagation()}
-        style={{ padding: 0, overflowX: 'hidden' }}
+        onScroll={gesture.onBodyScroll}
+        style={{ padding: 0, overflowX: 'hidden', ...gesture.sheetStyle }}
       >
         {loading || !details || !book ? (
           <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-secondary)' }}>
@@ -279,7 +284,7 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
             <div
               style={{
                 position: 'relative',
-                padding: '12px 18px 18px',
+                padding: '6px 18px 18px',
                 overflow: 'hidden',
                 borderBottom: '1px solid var(--border-subtle)',
               }}
@@ -314,7 +319,13 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                 }}
               />
 
-              <div className="sheet-handle" style={{ position: 'relative', zIndex: 2 }} />
+              <div
+                className="sheet-drag-zone"
+                style={{ position: 'relative', zIndex: 2 }}
+                {...gesture.handleProps}
+              >
+                <div className="sheet-handle" />
+              </div>
 
               <div style={{ position: 'relative', zIndex: 2, display: 'flex', gap: 14 }}>
                 <button
@@ -876,9 +887,13 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                       <article key={rev.userBookId} className="feed-card">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                            <span className="feed-avatar" style={{ background: rev.author.accentColor }}>
-                              {rev.author.initials}
-                            </span>
+                            <UserAvatar
+                              name={rev.author.name}
+                              initials={rev.author.initials}
+                              avatarUrl={rev.author.avatarUrl}
+                              accentColor={rev.author.accentColor}
+                              size={34}
+                            />
                             <div>
                               <div style={{ fontSize: 13, fontWeight: 700 }}>{rev.author.name}</div>
                               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -1089,67 +1104,73 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
         )}
       </div>
 
-      {coverExpanded && book && (
-        <div
-          className="cover-lightbox-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Capa de ${book.title}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            setCoverExpanded(false);
-          }}
-        >
-          <button
-            type="button"
-            className="icon-btn cover-lightbox-close"
+      {coverExpanded &&
+        book &&
+        createPortal(
+          <div
+            className="cover-lightbox-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Capa de ${book.title}`}
             onClick={(e) => {
               e.stopPropagation();
               setCoverExpanded(false);
             }}
-            aria-label="Fechar visualização da capa"
           >
-            <X size={20} />
-          </button>
+            <button
+              type="button"
+              className="icon-btn cover-lightbox-close"
+              onClick={(e) => {
+                e.stopPropagation();
+                setCoverExpanded(false);
+              }}
+              aria-label="Fechar visualização da capa"
+            >
+              <X size={20} />
+            </button>
 
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}
-          >
-            {proxiedCover && !lightboxImgFailed ? (
-              <img
-                src={proxiedCover}
-                alt={`Capa de ${book.title}`}
-                className="cover-lightbox-img"
-                onError={() => setLightboxImgFailed(true)}
-              />
-            ) : (
-              <div style={{ width: 'min(74vw, 310px)' }}>
-                <BookCover book={book} size="lg" />
-              </div>
-            )}
+            <div
+              className="cover-lightbox-card"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {proxiedCover && !lightboxImgFailed ? (
+                <img
+                  src={proxiedCover}
+                  alt={`Capa de ${book.title}`}
+                  className="cover-lightbox-img"
+                  onError={() => setLightboxImgFailed(true)}
+                />
+              ) : (
+                <div style={{ width: 'min(74vw, 310px)' }}>
+                  <BookCover book={book} size="lg" />
+                </div>
+              )}
 
-            <div style={{ textAlign: 'center', maxWidth: 340 }}>
-              <div
-                className="serif"
-                style={{ fontSize: 20, fontWeight: 600, color: '#F5EFE6', lineHeight: 1.2 }}
-              >
-                {book.title}
-              </div>
-              <div style={{ fontSize: 13.5, color: '#B5AEC2', marginTop: 4 }}>
-                {book.author}
-              </div>
-              <div
-                className="mono"
-                style={{ fontSize: 11, color: 'rgba(245,239,230,0.62)', marginTop: 8 }}
-              >
-                {book.publisher} · {book.year} · {book.pages} pág.
-                {book.isbn13 ? ` · ${book.isbn13}` : ''}
+              <div style={{ textAlign: 'center', maxWidth: 340 }}>
+                <div
+                  className="serif"
+                  style={{ fontSize: 20, fontWeight: 600, color: '#F5EFE6', lineHeight: 1.2 }}
+                >
+                  {book.title}
+                </div>
+                <div style={{ fontSize: 13.5, color: '#B5AEC2', marginTop: 4 }}>
+                  {book.author}
+                </div>
+                <div
+                  className="mono"
+                  style={{ fontSize: 11, color: 'rgba(245,239,230,0.62)', marginTop: 8 }}
+                >
+                  {book.publisher} · {book.year} · {book.pages} pág.
+                  {book.isbn13 ? ` · ${book.isbn13}` : ''}
+                </div>
+                <div style={{ fontSize: 11, color: 'rgba(245,239,230,0.45)', marginTop: 10 }}>
+                  Toque fora ou pressione Esc para fechar
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

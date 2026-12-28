@@ -172,11 +172,27 @@ export async function listUsers(): Promise<UserProfile[]> {
 
 export async function updateUserProfile(
   id: string,
-  payload: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme'>>,
+  payload: Partial<
+    Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme'>
+  >,
 ): Promise<UserProfile> {
   return requestJson<UserProfile>(`/api/users/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
+  });
+}
+
+export async function uploadUserAvatar(id: string, dataUrl: string): Promise<UserProfile> {
+  return requestJson<UserProfile>(`/api/users/${encodeURIComponent(id)}/avatar`, {
+    method: 'POST',
+    body: JSON.stringify({ dataUrl }),
+  });
+}
+
+export async function removeUserAvatar(id: string): Promise<UserProfile> {
+  return requestJson<UserProfile>(`/api/users/${encodeURIComponent(id)}/avatar`, {
+    method: 'POST',
+    body: JSON.stringify({ remove: true }),
   });
 }
 

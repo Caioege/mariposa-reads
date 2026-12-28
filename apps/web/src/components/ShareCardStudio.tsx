@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, Palette, Share2, Sparkles, X } from './icons';
 import type { ShareCardFormat, ShareCardTheme, UserBook } from '@mariposa/shared';
 import { getCoverProxyUrl } from '../lib/api';
+import { useSheetGesture } from '../lib/useSheetGesture';
 
 interface ShareCardStudioProps {
   books: UserBook[];
@@ -218,6 +219,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
   const [showMeta, setShowMeta] = useState(true);
   const [showMoods, setShowMoods] = useState(true);
   const [showHandle, setShowHandle] = useState(true);
+  const gesture = useSheetGesture({ onClose, expandable: true });
 
   const userBook = books.find((b) => b.id === selectedId) ?? books[0];
   const [customQuote, setCustomQuote] = useState(
@@ -799,8 +801,15 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
 
   return (
     <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet-panel full" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
+      <div
+        className={`sheet-panel sheet-expandable ${gesture.expanded ? 'expanded' : ''}`}
+        style={gesture.sheetStyle}
+        onClick={(e) => e.stopPropagation()}
+        onScroll={gesture.onBodyScroll}
+      >
+        <div className="sheet-drag-zone" {...gesture.handleProps}>
+          <div className="sheet-handle" />
+        </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <div>

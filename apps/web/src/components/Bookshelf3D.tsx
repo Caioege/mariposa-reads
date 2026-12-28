@@ -4,11 +4,13 @@ import type { UserBook } from '@mariposa/shared';
 import { getCoverProxyUrl } from '../lib/api';
 import { BookCover } from './BookCover';
 import { StarRating } from './StarRating';
+import { ShelfBookend } from './ShelfBookend';
 
 interface Bookshelf3DProps {
   books: UserBook[];
   viewMode: 'spines' | 'covers';
   singleRow?: boolean;
+  bookendTheme?: string;
   onSelectBook: (item: UserBook) => void;
 }
 
@@ -29,6 +31,7 @@ export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
   books,
   viewMode,
   singleRow = false,
+  bookendTheme = 'none',
   onSelectBook,
 }) => {
   if (books.length === 0) {
@@ -87,17 +90,20 @@ export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
     );
   }
 
-  const shelves = singleRow ? [books] : chunkBooks(books, 7);
+  const hasBookend = Boolean(bookendTheme && bookendTheme !== 'none');
+  const shelves = singleRow ? [books] : chunkBooks(books, hasBookend ? 6 : 7);
 
   return (
     <div className="shelf-stack">
       {shelves.map((rowBooks, shelfIndex) => (
         <div key={shelfIndex} className="shelf-unit">
-          <div className="shelf-books-row">
+          <div className={`shelf-books-row ${hasBookend ? 'with-bookends' : ''}`}>
+            {hasBookend && <ShelfBookend theme={bookendTheme} side="left" />}
             {rowBooks.map((item, idx) => {
               const metrics = computeSpineMetrics(item.book.pages, item.book.id);
               const proxiedCover = getCoverProxyUrl(item.book.coverUrl);
               const isLastOnPartialShelf =
+                !hasBookend &&
                 shelfIndex === shelves.length - 1 &&
                 idx === rowBooks.length - 1 &&
                 rowBooks.length <= 6 &&
@@ -185,6 +191,7 @@ export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
                 </button>
               );
             })}
+            {hasBookend && <ShelfBookend theme={bookendTheme} side="right" />}
           </div>
           <div className="shelf-plank-top" />
           <div className="shelf-plank-front" />

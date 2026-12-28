@@ -18,6 +18,8 @@ import { SHELF_DEFINITIONS } from '@mariposa/shared';
 import type { CustomShelf, UserBook, UserProfile } from '@mariposa/shared';
 import { BookCover } from './BookCover';
 import { Bookshelf3D } from './Bookshelf3D';
+import { UserAvatar } from './UserAvatar';
+import { BOOKEND_OPTIONS, BookendPreview } from './ShelfBookend';
 
 interface ProfileShelfTabProps {
   user: UserProfile;
@@ -31,6 +33,7 @@ interface ProfileShelfTabProps {
   onOpenNewShelf: () => void;
   onEditShelf: (shelf: CustomShelf) => void;
   onReorderShelves: (shelfIds: string[]) => Promise<void>;
+  onUpdateBookendTheme: (bookendTheme: string) => Promise<void>;
 }
 
 export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
@@ -45,9 +48,11 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
   onOpenNewShelf,
   onEditShelf,
   onReorderShelves,
+  onUpdateBookendTheme,
 }) => {
   const [activeFilter, setActiveFilter] = useState<string>('stacked');
   const [viewMode, setViewMode] = useState<'spines' | 'covers'>('spines');
+  const [showBookendPicker, setShowBookendPicker] = useState(false);
 
   const top4 = useMemo(
     () =>
@@ -144,25 +149,22 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
-            style={{
-              width: 58,
-              height: 58,
-              borderRadius: '50%',
-              background: `linear-gradient(145deg, ${user.accentColor || '#F2A93B'}, #6D4FC2)`,
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontFamily: 'var(--font-display)',
-              fontSize: 24,
-              fontWeight: 700,
-              boxShadow: '0 0 0 3px var(--bg-surface), 0 0 0 5px var(--accent-amber-soft)',
-              flexShrink: 0,
-            }}
+          <button
+            type="button"
+            onClick={onOpenEditProfile}
+            aria-label="Trocar foto e editar perfil"
+            title="Toque para trocar sua foto de perfil"
+            style={{ border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', flexShrink: 0 }}
           >
-            {user.initials}
-          </div>
+            <UserAvatar
+              name={user.name}
+              initials={user.initials}
+              avatarUrl={user.avatarUrl}
+              accentColor={user.accentColor}
+              size={58}
+              ring
+            />
+          </button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
               <h1 className="serif" style={{ margin: 0, fontSize: 22, letterSpacing: '-0.02em' }}>
@@ -270,6 +272,24 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
           <button
             type="button"
             className="btn-secondary"
+            style={{
+              padding: '5px 9px',
+              minHeight: 32,
+              fontSize: 11.5,
+              borderColor:
+                showBookendPicker || (user.bookendTheme && user.bookendTheme !== 'none')
+                  ? 'var(--accent-amber)'
+                  : undefined,
+            }}
+            onClick={() => setShowBookendPicker((v) => !v)}
+            title="Aparador de livros de sagas"
+          >
+            <Sparkles size={13} color="var(--accent-amber)" />
+            Aparador
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
             style={{ padding: '5px 10px', minHeight: 32, fontSize: 11.5 }}
             onClick={onOpenNewShelf}
           >
@@ -322,6 +342,33 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
           )}
         </div>
       </div>
+
+      {showBookendPicker && (
+        <section className="surface-card" style={{ padding: 12, marginBottom: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 700 }}>Aparadores de sagas na estante</span>
+            <span className="section-subtitle">
+              {BOOKEND_OPTIONS.find((b) => b.id === (user.bookendTheme || 'none'))?.saga ?? 'Sem aparador'}
+            </span>
+          </div>
+          <div className="chip-row">
+            {BOOKEND_OPTIONS.map((opt) => {
+              const active = (user.bookendTheme || 'none') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`bookend-chip ${active ? 'active' : ''}`}
+                  onClick={() => onUpdateBookendTheme(opt.id)}
+                >
+                  <BookendPreview theme={opt.id} />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Filter chips */}
       <div className="chip-row" style={{ marginBottom: 8 }}>
@@ -424,6 +471,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
                     books={shelfBooks}
                     viewMode="spines"
                     singleRow
+                    bookendTheme={user.bookendTheme}
                     onSelectBook={onSelectBook}
                   />
                 ) : (
@@ -492,6 +540,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
                 books={row.items}
                 viewMode="spines"
                 singleRow
+                bookendTheme={user.bookendTheme}
                 onSelectBook={onSelectBook}
               />
             </section>
@@ -529,6 +578,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
           <Bookshelf3D
             books={filteredBooks}
             viewMode={viewMode}
+            bookendTheme={user.bookendTheme}
             onSelectBook={onSelectBook}
           />
         </>

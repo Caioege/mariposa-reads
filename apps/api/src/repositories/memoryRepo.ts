@@ -329,13 +329,17 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
   async updateUser(
     id: string,
-    input: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme'>>,
+    input: Partial<
+      Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme'>
+    > & { avatarUrl?: string | null },
   ): Promise<UserProfile | null> {
     const idx = this.users.findIndex((u) => u.id === id);
     if (idx === -1) return null;
+    const { avatarUrl, ...rest } = input;
     this.users[idx] = {
       ...this.users[idx],
-      ...input,
+      ...rest,
+      ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl ?? undefined } : {}),
       initials: input.name ? input.name.slice(0, 1).toUpperCase() : this.users[idx].initials,
     };
     return { ...this.users[idx] };

@@ -15,6 +15,7 @@ import { addFeedComment, getFeed, toggleFeedLike } from '../lib/api';
 import { BookCover } from './BookCover';
 import { StarRating } from './StarRating';
 import { SpoilerBlock } from './SpoilerBlock';
+import { UserAvatar } from './UserAvatar';
 
 interface FeedTabProps {
   user: UserProfile;
@@ -180,9 +181,13 @@ export const FeedTab: React.FC<FeedTabProps> = ({ user, onOpenBook, onToast }) =
             <article key={item.id} className="feed-card">
               {/* Author line */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                <span className="feed-avatar" style={{ background: item.actor.accentColor }}>
-                  {item.actor.initials}
-                </span>
+                <UserAvatar
+                  name={item.actor.name}
+                  initials={item.actor.initials}
+                  avatarUrl={item.actor.avatarUrl}
+                  accentColor={item.actor.accentColor}
+                  size={34}
+                />
                 <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 1.3 }}>
                   <strong>{item.actor.name}</strong>{' '}
                   <span style={{ color: 'var(--text-secondary)' }}>{actionLabel(item)}</span>{' '}

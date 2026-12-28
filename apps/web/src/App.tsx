@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HeartHandshake, X } from './components/icons';
 import type {
   AddBookPayload,
@@ -21,12 +21,14 @@ import {
   getStoredToken,
   listUsers,
   logReadingSession,
+  removeUserAvatar,
   reorderShelves,
   setStoredToken,
   toggleBookInShelf,
   updateShelf,
   updateUserBook,
   updateUserProfile,
+  uploadUserAvatar,
 } from './lib/api';
 import { BottomNav } from './components/BottomNav';
 import type { AppTab } from './components/BottomNav';
@@ -44,6 +46,7 @@ import { ReadingTimerSheet } from './components/ReadingTimerSheet';
 import { StatsRetrospectiveSheet } from './components/StatsRetrospectiveSheet';
 import { EditProfileSheet } from './components/EditProfileSheet';
 import { ShelfEditorSheet } from './components/ShelfEditorSheet';
+import { UserAvatar } from './components/UserAvatar';
 
 function readInitialQueryParams() {
   if (typeof window === 'undefined') {
@@ -115,6 +118,11 @@ export const App: React.FC = () => {
   const [cardStudioBookId, setCardStudioBookId] = useState<string | undefined>(undefined);
   const [cardStudioOpen, setCardStudioOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [activeTab]);
 
   const applyLibrary = useCallback(
     (lib: LibraryResponse) => {
@@ -385,7 +393,9 @@ export const App: React.FC = () => {
   };
 
   const handleSaveProfile = async (
-    patch: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme'>>,
+    patch: Partial<
+      Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'bookendTheme'>
+    >,
   ) => {
     if (!currentUser) return;
     try {
@@ -398,8 +408,37 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleUploadAvatar = async (dataUrl: string) => {
+    if (!currentUser) return;
+    const updated = await uploadUserAvatar(currentUser.id, dataUrl);
+    setCurrentUser(updated);
+    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+    setToast('Foto de perfil atualizada!');
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!currentUser) return;
+    const updated = await removeUserAvatar(currentUser.id);
+    setCurrentUser(updated);
+    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+    setToast('Foto de perfil removida.');
+  };
+
   const handleUpdateShelfTheme = async (shelfTheme: UserProfile['shelfTheme']) => {
     await handleSaveProfile({ shelfTheme });
+  };
+
+  const handleUpdateBookendTheme = async (bookendTheme: string) => {
+    if (!currentUser) return;
+    setCurrentUser((prev) => (prev ? { ...prev, bookendTheme } : prev));
+    try {
+      const updated = await updateUserProfile(currentUser.id, { bookendTheme });
+      setCurrentUser(updated);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      setToast(bookendTheme === 'none' ? 'Aparador removido.' : 'Aparador aplicado na estante!');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Erro ao salvar aparador.');
+    }
   };
 
   const openCardStudio = (userBookId?: string) => {
@@ -458,7 +497,8 @@ export const App: React.FC = () => {
 
         {authStatus === 'authenticated' && currentUser && (
           <>
-            <main className="app-scroll">
+            <main className="app-scroll" ref={scrollRef}>
+              <div key={activeTab} className="tab-stage">
               {activeTab === 'home' && (
                 <HomeTab
                   theme={theme}
@@ -518,6 +558,7 @@ export const App: React.FC = () => {
                     setShelfEditorOpen(true);
                   }}
                   onReorderShelves={handleReorderShelves}
+                  onUpdateBookendTheme={handleUpdateBookendTheme}
                 />
               )}
 
@@ -535,10 +576,12 @@ export const App: React.FC = () => {
                   onOpenEditProfile={() => setEditProfileOpen(true)}
                   onOpenStats={() => setStatsOpen(true)}
                   onUpdateShelfTheme={handleUpdateShelfTheme}
+                  onUpdateBookendTheme={handleUpdateBookendTheme}
                   onLogout={handleLogout}
                   onToast={(msg) => setToast(msg)}
                 />
               )}
+              </div>
             </main>
 
             <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
@@ -603,22 +646,13 @@ export const App: React.FC = () => {
                           width: '100%',
                         }}
                       >
-                        <span
-                          style={{
-                            width: 34,
-                            height: 34,
-                            borderRadius: '50%',
-                            background: reader.accentColor || '#9B7EDE',
-                            color: '#FFFFFF',
-                            fontWeight: 700,
-                            fontSize: 13,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          {reader.initials}
-                        </span>
+                        <UserAvatar
+                          name={reader.name}
+                          initials={reader.initials}
+                          avatarUrl={reader.avatarUrl}
+                          accentColor={reader.accentColor || '#9B7EDE'}
+                          size={36}
+                        />
                         <span style={{ flex: 1 }}>
                           <div style={{ fontSize: 13.5, fontWeight: 700 }}>{reader.name}</div>
                           <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -652,7 +686,10 @@ export const App: React.FC = () => {
               <EditProfileSheet
                 user={currentUser}
                 onSave={handleSaveProfile}
+                onUploadAvatar={handleUploadAvatar}
+                onRemoveAvatar={handleRemoveAvatar}
                 onClose={() => setEditProfileOpen(false)}
+                onToast={(msg) => setToast(msg)}
               />
             )}
 

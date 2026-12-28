@@ -17,6 +17,7 @@ import {
 import type { BuddyRead, UserBook, UserProfile } from '@mariposa/shared';
 import { BrandLogo } from './BrandLogo';
 import { BookCover } from './BookCover';
+import { UserAvatar } from './UserAvatar';
 
 interface HomeTabProps {
   theme: 'dark' | 'light';
@@ -92,16 +93,15 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             onClick={onOpenAccount}
             aria-label="Minha conta"
             title={user.handle}
-            style={{
-              background: `linear-gradient(145deg, ${user.accentColor || '#F2A93B'}, #6D4FC2)`,
-              color: '#FFFFFF',
-              borderColor: 'transparent',
-              fontFamily: 'var(--font-display)',
-              fontWeight: 700,
-              fontSize: 14,
-            }}
+            style={{ padding: 0, border: 'none', background: 'transparent' }}
           >
-            {user.initials}
+            <UserAvatar
+              name={user.name}
+              initials={user.initials}
+              avatarUrl={user.avatarUrl}
+              accentColor={user.accentColor}
+              size={38}
+            />
           </button>
         </div>
       </header>
@@ -298,25 +298,18 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   </div>
                   <div style={{ display: 'flex' }}>
                     {br.members.map((m, idx) => (
-                      <span
+                      <UserAvatar
                         key={m.id}
+                        name={m.name}
+                        initials={m.initials}
+                        avatarUrl={m.avatarUrl}
+                        accentColor={m.color}
+                        size={30}
                         style={{
-                          width: 30,
-                          height: 30,
-                          borderRadius: '50%',
-                          background: m.color,
-                          color: m.initials === 'C' ? '#17120C' : '#FFFFFF',
-                          fontWeight: 700,
-                          fontSize: 12,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
                           marginLeft: idx === 0 ? 0 : -9,
                           border: '2px solid var(--bg-surface)',
                         }}
-                      >
-                        {m.initials}
-                      </span>
+                      />
                     ))}
                   </div>
                 </div>

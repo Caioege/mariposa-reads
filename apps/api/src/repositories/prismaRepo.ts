@@ -118,9 +118,11 @@ function mapPrismaUser(user: {
   handle: string;
   email: string;
   bio: string | null;
+  avatarUrl?: string | null;
   yearlyGoal: number;
   shelfTheme: string;
   theme?: string;
+  bookendTheme?: string;
 }): UserProfile {
   return {
     id: user.id,
@@ -129,10 +131,12 @@ function mapPrismaUser(user: {
     email: user.email,
     bio: user.bio ?? '',
     initials: user.name.slice(0, 1).toUpperCase(),
+    avatarUrl: user.avatarUrl ?? undefined,
     accentColor: user.handle.includes('ana') ? '#9B7EDE' : '#F2A93B',
     yearlyGoal: user.yearlyGoal,
     shelfTheme: user.shelfTheme,
     theme: user.theme === 'light' ? 'light' : 'dark',
+    bookendTheme: user.bookendTheme ?? 'none',
     streakDays: 19,
   };
 }
@@ -416,7 +420,9 @@ export class PrismaLibraryRepository implements LibraryRepository {
 
   async updateUser(
     id: string,
-    input: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme'>>,
+    input: Partial<
+      Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme' | 'bookendTheme'>
+    > & { avatarUrl?: string | null },
   ): Promise<UserProfile | null> {
     const existing = await this.prisma.user.findUnique({ where: { id } });
     if (!existing) return null;
@@ -428,6 +434,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
         yearlyGoal: input.yearlyGoal,
         shelfTheme: input.shelfTheme,
         theme: input.theme,
+        bookendTheme: input.bookendTheme,
+        ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
       },
     });
     return mapPrismaUser(updated);
@@ -508,6 +516,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
           name: m.user.name,
           handle: m.user.handle,
           initials: m.user.name.slice(0, 1).toUpperCase(),
+          avatarUrl: m.user.avatarUrl ?? undefined,
           color: m.user.handle.includes('ana') ? '#9B7EDE' : '#F2A93B',
           currentPage: m.currentPage,
           lastUpdate: 'sincronizado',
@@ -1136,6 +1145,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
           name: m.user.name,
           handle: m.user.handle,
           initials: m.user.name.slice(0, 1).toUpperCase(),
+          avatarUrl: m.user.avatarUrl ?? undefined,
           color: m.user.handle.includes('ana') ? '#9B7EDE' : '#F2A93B',
           currentPage: m.currentPage,
           lastUpdate: 'sincronizado',
@@ -1184,6 +1194,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
         name: m.user.name,
         handle: m.user.handle,
         initials: m.user.name.slice(0, 1).toUpperCase(),
+        avatarUrl: m.user.avatarUrl ?? undefined,
         color: m.user.handle.includes('ana') ? '#9B7EDE' : '#F2A93B',
         currentPage: m.currentPage,
         lastUpdate: 'agora',
@@ -1413,6 +1424,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
     id: string;
     name: string;
     handle: string;
+    avatarUrl?: string | null;
   }): FeedActor {
     const palette = ['#F2A93B', '#9B7EDE', '#6BBF8E', '#E07157', '#6BA8DE'];
     let hash = 0;
@@ -1430,6 +1442,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
       name: user.name,
       handle: user.handle,
       initials: user.name.slice(0, 1).toUpperCase(),
+      avatarUrl: user.avatarUrl ?? undefined,
       accentColor,
     };
   }

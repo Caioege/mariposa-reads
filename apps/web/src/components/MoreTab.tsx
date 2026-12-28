@@ -11,6 +11,8 @@ import {
 } from './icons';
 import type { LibraryResponse, UserProfile } from '@mariposa/shared';
 import { ImportHubTab } from './ImportHubTab';
+import { UserAvatar } from './UserAvatar';
+import { BOOKEND_OPTIONS, BookendPreview } from './ShelfBookend';
 
 interface MoreTabProps {
   initialSection?: 'account' | 'import';
@@ -21,6 +23,7 @@ interface MoreTabProps {
   onOpenEditProfile: () => void;
   onOpenStats: () => void;
   onUpdateShelfTheme: (shelfTheme: UserProfile['shelfTheme']) => Promise<void>;
+  onUpdateBookendTheme: (bookendTheme: string) => Promise<void>;
   onLogout: () => void;
   onToast: (msg: string) => void;
 }
@@ -40,6 +43,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   onOpenEditProfile,
   onOpenStats,
   onUpdateShelfTheme,
+  onUpdateBookendTheme,
   onLogout,
   onToast,
 }) => {
@@ -84,24 +88,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div
-                style={{
-                  width: 54,
-                  height: 54,
-                  borderRadius: '50%',
-                  background: `linear-gradient(145deg, ${user.accentColor || '#F2A93B'}, #6D4FC2)`,
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 22,
-                  fontWeight: 700,
-                  flexShrink: 0,
-                }}
-              >
-                {user.initials}
-              </div>
+              <UserAvatar
+                name={user.name}
+                initials={user.initials}
+                avatarUrl={user.avatarUrl}
+                accentColor={user.accentColor}
+                size={54}
+                ring
+              />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="serif" style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.15 }}>
                   {user.name}
@@ -178,6 +172,30 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                         }}
                       />
                       <span style={{ fontSize: 11.5 }}>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ fontSize: 13.5, fontWeight: 700 }}>Aparador de livros</span>
+                <span className="section-subtitle">
+                  {BOOKEND_OPTIONS.find((b) => b.id === (user.bookendTheme || 'none'))?.saga ?? 'Sem aparador'}
+                </span>
+              </div>
+              <div className="chip-row">
+                {BOOKEND_OPTIONS.map((opt) => {
+                  const active = (user.bookendTheme || 'none') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`bookend-chip ${active ? 'active' : ''}`}
+                      onClick={() => onUpdateBookendTheme(opt.id)}
+                    >
+                      <BookendPreview theme={opt.id} />
+                      <span>{opt.label}</span>
                     </button>
                   );
                 })}
