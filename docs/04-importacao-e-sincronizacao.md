@@ -2,53 +2,44 @@
 
 ## Resumo realista por plataforma
 
-Nem todo aplicativo de leitura permite integração direta. Para não prometer o que quebra depois, a estratégia do Mariposa separa **importação** (trazer seu histórico com segurança) de **sincronização contínua** (manter atualizado).
+Nem todo aplicativo de leitura permite integração direta. A estratégia do Mariposa separa **importação segura** (sem nunca pedir senha de terceiros) de **sincronização contínua**.
 
 | Plataforma | API oficial aberta? | Estratégia de importação no Mariposa | Sincronização contínua |
-| --- | --- | --- | --- |
-| **Skoob** | Não (endpoints internos sofrem bloqueios/instabilidade) | **Script assistido no navegador** (o usuário roda logado, sem entregar senha) + **upload CSV** (formato `skoob-exporter`/Goodreads) | Re-importação incremental idempotente |
-| **Goodreads** | Não (API pública encerrada para novas chaves) | **Upload CSV oficial** (`Meus Livros → Importar e Exportar`) | Re-importação incremental idempotente |
-| **The StoryGraph** | Não pública | **Upload CSV oficial** (enviado por e-mail pelo StoryGraph) | Re-importação incremental idempotente |
+| --- | :---: | :--- | :--- |
+| **Skoob** | Não | **Assistente Guiado em 3 etapas** (`SkoobMigrationWizard`: script local rodado pelo usuário logado → conferência → importação) + upload CSV | Re-importação incremental idempotente |
+| **Goodreads** | Não (encerrada) | **Upload CSV oficial** (`Meus Livros → Importar e Exportar`) | Re-importação incremental idempotente |
+| **The StoryGraph** | Não pública | **Upload CSV oficial** preservando meia-estrela, humor, ritmo e tags | Re-importação incremental idempotente |
 | **Bookmory** | Não pública | **Exportação Excel/CSV** com mapeamento flexível de colunas | Re-importação manual |
 | **Kindle** | Local no dispositivo | Upload do arquivo **`My Clippings.txt`** (citações e destaques) | Upload incremental sem duplicar |
 | **Hardcover** | **Sim — GraphQL oficial** | Importação direta via **token pessoal** (`api.hardcover.app/v1/graphql`) | **Sync bidirecional real (opcional)** |
 
 ---
 
-## 1. Skoob — Estratégia em 3 Camadas
+## 1. Skoob — Assistente Guiado em 3 Etapas (`SkoobMigrationWizard`)
 
-Como o Skoob não oferece exportação nativa em CSV nem API oficial estável:
+Disponível em **Mais → Importar & Backup → Assistente guiado do Skoob** (e também no estado vazio da tela inicial e da estante):
 
-1. **Camada A — Coleta assistida pelo próprio usuário (recomendada):**
-   - O Mariposa fornece um **script/bookmarklet transparente** que o usuário copia e executa no console do navegador enquanto já está logado no próprio perfil do Skoob (`skoob.com.br/usuario/ID`).
-   - **Vantagens:** o Mariposa **nunca pede nem armazena a senha do Skoob** e evita bloqueios de IP/CAPTCHA do lado do servidor.
-   - O script gera um arquivo `.json` ou `.csv` local com título, autor, ISBN, status, nota, páginas lidas, datas e resenha.
-2. **Camada B — CSV compatível com `skoob-exporter` / Goodreads:**
-   - Se o usuário já exportou seu Skoob usando ferramentas da comunidade (como `arturcp/skoob-exporter`, `Calcule Tudo`, ou exportação manual), o mesmo importador lê o CSV direto.
-3. **Camada C — Fallback manual/IA para estantes antigas:**
-   - Caso alguma estante trave no site do Skoob, o usuário também pode colar uma lista simples em CSV (`Título,Autor,Status,Nota`) ou ajustar na prévia do Mariposa antes de salvar.
+1. **Etapa 1 — Exportar:** instruções claras + botão para copiar o script local (o usuário roda logado no próprio navegador, **sem entregar senha**), além de área de upload direto caso já tenha o `.csv` (Skoob, Goodreads ou StoryGraph).
+2. **Etapa 2 — Conferir:** prévia com contagem de livros detectados, status e opção de enriquecimento automático de capas reais.
+3. **Etapa 3 — Pronto!:** resumo da importação (`criados`, `atualizados`, `capas enriquecidas`) com atalho direto para a estante.
 
 ---
 
 ## 2. Mapeamento de Colunas — Goodreads CSV
 
-O CSV oficial do Goodreads usa codificação UTF-8 e costuma envolver ISBNs como `="9788535914849"`. Nosso parser (`packages/shared/src/importers.ts`) já remove automaticamente `="`, aspas e apóstrofos.
+O parser ([`packages/shared/src/importers.ts`](../packages/shared/src/importers.ts)) remove automaticamente wrappers `="..."` de ISBNs e suporta UTF-8:
 
 | Coluna Goodreads | Campo Mariposa | Transformação |
 | --- | --- | --- |
 | `ISBN13` / `ISBN` | `book.isbn13` / `book.isbn10` | Limpa caracteres não numéricos (`=`/`"`/`'`) |
-| `Title` | `book.title` | Trim + preservação de subtítulo |
-| `Author` / `Additional Authors` | `book.author` | Junta autores principais |
+| `Title` / `Author` | `book.title` / `book.author` | Trim + higienização MARC/NFC |
 | `Number of Pages` | `book.pages` | Inteiro positivo (fallback enriquecido via API) |
-| `Exclusive Shelf` | `userBook.status` | `read` → `read`, `currently-reading` → `reading`, `to-read` → `want_to_read`, outros → `want_to_read` |
-| `My Rating` | `userBook.rating` | `0` → `null` (sem nota); `1..5` → float |
-| `Date Read` | `userBook.finishedAt` | `YYYY/MM/DD` → ISO `YYYY-MM-DD` |
-| `Date Added` | `userBook.addedAt` | ISO `YYYY-MM-DD` |
+| `Exclusive Shelf` | `userBook.status` | `read`, `currently-reading` → `reading`, `to-read` → `want_to_read` |
+| `My Rating` | `userBook.rating` | `0` → `null`; `1..5` → float |
+| `Date Read` / `Date Added` | `userBook.finishedAt` / `addedAt` | `YYYY/MM/DD` → ISO `YYYY-MM-DD` |
 | `Bookshelves` | `shelves[]` | Separa por vírgula e ignora prateleiras exclusivas |
-| `My Review` | `userBook.review` | Preserva texto completo |
-| `Private Notes` | `readingNotes[]` | Importa como nota privada (`isPrivate: true`) |
-| `Read Count` | `userBook.readCount` | Inteiro `>= 1` quando `read` |
-| `Binding` | `userBook.format` | Detecta `Kindle`/`eBook` → `ebook`, `Audio` → `audiobook`, demais → `physical` |
+| `My Review` / `Private Notes` | `userBook.review` / `readingNotes[]` | Preserva texto completo (notas marcadas como privadas) |
+| `Read Count` / `Binding` | `userBook.readCount` / `format` | Detecta `Kindle`/`eBook`/`Audio`/`physical` |
 
 ---
 
@@ -56,59 +47,46 @@ O CSV oficial do Goodreads usa codificação UTF-8 e costuma envolver ISBNs como
 
 | Coluna StoryGraph | Campo Mariposa | Transformação |
 | --- | --- | --- |
-| `ISBN/UID` | `book.isbn13` | Aceita apenas se tiver 10 ou 13 dígitos |
-| `Title` | `book.title` | Trim |
-| `Authors` | `book.author` | Trim |
+| `ISBN/UID` | `book.isbn13` | Aceita apenas 10 ou 13 dígitos |
+| `Title` / `Authors` | `book.title` / `book.author` | Trim |
 | `Format` | `userBook.format` | `print` → `physical`, `digital`/`ebook` → `ebook`, `audio` → `audiobook` |
 | `Read Status` | `userBook.status` | `did-not-finish` → `dnf`, demais mapeamento direto |
-| `Star Rating` | `userBook.rating` | Preserva frações (`3.5`, `4.25` arredondado para passo `0.5`) |
-| `Last Date Read` / `Dates Read` | `userBook.finishedAt` | Extrai última data válida |
-| `Read Count` | `userBook.readCount` | Inteiro |
-| `Review` | `userBook.review` | Texto |
-| `Moods` / `Pacing` / `Tags` | `tags[]` / `shelves[]` | Mantém como metadados e tags |
+| `Star Rating` | `userBook.rating` | Preserva frações em passo `0.5` |
+| `Last Date Read` | `userBook.finishedAt` | Extrai última data válida |
+| `Moods` / `Pacing` / `Tags` | `moods[]` / `shelves[]` | Mantém como metadados e tags |
 
 ---
 
 ## 4. Pipeline Técnico de Importação (Idempotente)
 
 ```text
-[Upload CSV / JSON]
+[Upload CSV / JSON / My Clippings.txt]
         │
         ▼
 [Detecção automática do formato]  (Skoob / Goodreads / StoryGraph / Genérico)
         │
         ▼
-[Normalização]  (ISBN limpo, datas ISO, status, notas 0.5–5.0)
+[Normalização + Higienização Unicode/MARC]
         │
         ▼
-[Reconciliação / Matching sem duplicar]
+[Reconciliação sem duplicar]
    1º por ISBN-13 exato
    2º por ISBN-10 exato
    3º por hash(titulo_normalizado + autor_principal)
         │
         ▼
-[Enriquecimento assíncrono em fila]
-   BrasilAPI ISBN → Google Books API → Open Library API (capas, páginas, sinopse)
+[Enriquecimento automático de capas e sinopses]
+   BrasilAPI ISBN → Apple Books BR (600×900) → Google Books → Open Library (cover_i real)
         │
         ▼
-[Tela de Prévia para o Usuário]
-   Mostra: novos livros, atualizações (ex: nova nota/data) e possíveis conflitos
-        │
-        ▼
-[Commit Transacional no MySQL] + registro em `import_jobs`
+[Commit Transacional no MySQL] + registro em `ImportJob`
 ```
 
-> **Idempotência:** se você re-importar o mesmo CSV mês que vem, nenhum livro é duplicado — apenas o que mudou (status, nota, data de término ou resenha) é atualizado.
+> **Idempotência:** re-importar o mesmo CSV não duplica livros — apenas atualiza status, nota, data ou resenha.
 
 ---
 
 ## 5. Sincronização Real com Hardcover (GraphQL)
 
-Entre os apps modernos, o **Hardcover** se destaca por disponibilizar uma **API GraphQL oficial** (`https://api.hardcover.app/v1/graphql`) autenticada por token pessoal gerado nas configurações da conta do usuário.
-
-No Mariposa (Fase 2), a tabela `external_connections` permitirá:
-- Conectar seu token do Hardcover (armazenado criptografado no backend).
-- **Pull:** trazer mudanças de status, meia-estrela e datas do Hardcover para o Mariposa.
-- **Push:** enviar automaticamente quando você terminar um livro ou alterar sua nota no Mariposa.
-
-E para **zero lock-in**, o Mariposa sempre terá **Exportar Tudo (CSV padrão Goodreads + JSON completo com notas/citações/lombadas)** em 1 clique.
+- Conecta o token pessoal do usuário (`https://api.hardcover.app/v1/graphql`) armazenado com criptografia **AES-256-GCM** na tabela `ExternalConnection`.
+- Permite **Pull** (trazer status, meia-estrela e datas) e exportação aberta completa em **CSV (Goodreads)** e **JSON** em **Mais → Importar & Backup**.

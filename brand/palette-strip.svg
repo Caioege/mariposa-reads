@@ -1,49 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 175" fill="none" role="img" aria-label="Paleta de cores oficial do Mariposa">
-  <!-- Card 1: Noite de Veludo -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 175" fill="none" role="img" aria-label="Paleta de cores oficial Ateliê Mariposa">
+  <!-- Card 1: Carvão Espresso -->
   <g transform="translate(8, 12)">
-    <rect width="186" height="150" rx="18" fill="#181521" stroke="#F5EFE6" stroke-opacity="0.12" />
-    <rect x="12" y="12" width="162" height="78" rx="12" fill="#0F0D14" stroke="#F5EFE6" stroke-opacity="0.1" />
-    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Noite de Veludo</text>
-    <text x="20" y="134" fill="#B5AEC2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#0F0D14</text>
+    <rect width="186" height="150" rx="14" fill="#1A1613" stroke="#F4EDE2" stroke-opacity="0.12" />
+    <rect x="12" y="12" width="162" height="78" rx="9" fill="#12100E" stroke="#F4EDE2" stroke-opacity="0.1" />
+    <text x="20" y="114" fill="#F4EDE2" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Carvão Espresso</text>
+    <text x="20" y="134" fill="#B7ACA0" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#12100E</text>
   </g>
 
-  <!-- Card 2: Capa Noturna -->
+  <!-- Card 2: Capa Nogueira -->
   <g transform="translate(208, 12)">
-    <rect width="186" height="150" rx="18" fill="#181521" stroke="#F5EFE6" stroke-opacity="0.12" />
-    <rect x="12" y="12" width="162" height="78" rx="12" fill="#181521" stroke="#F5EFE6" stroke-opacity="0.16" />
-    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Capa Noturna</text>
-    <text x="20" y="134" fill="#B5AEC2" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#181521</text>
+    <rect width="186" height="150" rx="14" fill="#1A1613" stroke="#F4EDE2" stroke-opacity="0.12" />
+    <rect x="12" y="12" width="162" height="78" rx="9" fill="#1A1613" stroke="#F4EDE2" stroke-opacity="0.18" />
+    <text x="20" y="114" fill="#F4EDE2" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Capa Nogueira</text>
+    <text x="20" y="134" fill="#B7ACA0" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#1A1613</text>
   </g>
 
-  <!-- Card 3: Luz de Abajur -->
+  <!-- Card 3: Latão do Abajur -->
   <g transform="translate(408, 12)">
-    <rect width="186" height="150" rx="18" fill="#181521" stroke="#F2A93B" stroke-opacity="0.4" />
-    <rect x="12" y="12" width="162" height="78" rx="12" fill="#F2A93B" />
-    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Luz de Abajur</text>
-    <text x="20" y="134" fill="#FFCA6B" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#F2A93B</text>
+    <rect width="186" height="150" rx="14" fill="#1A1613" stroke="#DF9E42" stroke-opacity="0.45" />
+    <rect x="12" y="12" width="162" height="78" rx="9" fill="#DF9E42" />
+    <text x="20" y="114" fill="#F4EDE2" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Latão do Abajur</text>
+    <text x="20" y="134" fill="#F2BE6C" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#DF9E42</text>
   </g>
 
-  <!-- Card 4: Íris Noturna -->
+  <!-- Card 4: Ameixa Crepuscular -->
   <g transform="translate(608, 12)">
-    <rect width="186" height="150" rx="18" fill="#181521" stroke="#9B7EDE" stroke-opacity="0.35" />
-    <rect x="12" y="12" width="162" height="78" rx="12" fill="#9B7EDE" />
-    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Íris Noturna</text>
-    <text x="20" y="134" fill="#C8B6FF" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#9B7EDE</text>
+    <rect width="186" height="150" rx="14" fill="#1A1613" stroke="#9C7DB8" stroke-opacity="0.38" />
+    <rect x="12" y="12" width="162" height="78" rx="9" fill="#9C7DB8" />
+    <text x="20" y="114" fill="#F4EDE2" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Ameixa</text>
+    <text x="20" y="134" fill="#C4AFD8" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#9C7DB8</text>
   </g>
 
   <!-- Card 5: Terracota -->
   <g transform="translate(808, 12)">
-    <rect width="186" height="150" rx="18" fill="#181521" stroke="#E07157" stroke-opacity="0.35" />
-    <rect x="12" y="12" width="162" height="78" rx="12" fill="#E07157" />
-    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Terracota</text>
-    <text x="20" y="134" fill="#F2A492" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#E07157</text>
+    <rect width="186" height="150" rx="14" fill="#1A1613" stroke="#D1654A" stroke-opacity="0.38" />
+    <rect x="12" y="12" width="162" height="78" rx="9" fill="#D1654A" />
+    <text x="20" y="114" fill="#F4EDE2" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Terracota</text>
+    <text x="20" y="134" fill="#E89A86" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#D1654A</text>
   </g>
 
   <!-- Card 6: Verde Sálvia -->
   <g transform="translate(1008, 12)">
-    <rect width="186" height="150" rx="18" fill="#181521" stroke="#6BBF8E" stroke-opacity="0.35" />
-    <rect x="12" y="12" width="162" height="78" rx="12" fill="#6BBF8E" />
-    <text x="20" y="114" fill="#F5EFE6" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Verde Sálvia</text>
-    <text x="20" y="134" fill="#9EE0B5" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#6BBF8E</text>
+    <rect width="186" height="150" rx="14" fill="#1A1613" stroke="#6FA686" stroke-opacity="0.38" />
+    <rect x="12" y="12" width="162" height="78" rx="9" fill="#6FA686" />
+    <text x="20" y="114" fill="#F4EDE2" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Verde Sálvia</text>
+    <text x="20" y="134" fill="#9DC8AF" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="13">#6FA686</text>
   </g>
 </svg>

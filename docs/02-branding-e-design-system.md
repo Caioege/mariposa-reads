@@ -1,134 +1,123 @@
-# 02 — Branding e Design System
+# 02 — Branding e Design System (*Ateliê Mariposa*)
 
 ## 1. Conceito da Marca
 
 O **Mariposa** nasce da imagem de quem é atraído pela **luz do abajur ou da tela** no silêncio da noite — sempre rendido ao *"só mais um capítulo"*.
 
-- **Arquétipo:** O Companheiro Curioso / Noturno.
-- **Sensação visual:** aconchego editorial, contraste quente sobre fundo escuro profundo, textura de papel e madeira em equilíbrio com interfaces modernas e limpas.
-- **Evitar:** estética "livraria corporativa" fria, azul genérico de app SaaS, visual poluído cheio de banners e anúncios.
+- **Direção visual (`Ateliê Mariposa`):** estética editorial de **livraria independente brasileira**, partindo diretamente das cores do logotipo (latão escovado, terracota e ameixa crepuscular).
+- **Textura tátil:** grão analógico sutil de papel (`SVG feTurbulence`, `opacity: 0.03` no escuro / `0.025` no claro) sobre toda a interface.
+- **Evitar:** fundos roxo-índigo genéricos, gradientes neon, pílulas SaaS exageradas, anúncios e visual de planilha.
 
 ---
 
 ## 2. Logotipo (`brand/`)
 
-O símbolo une três camadas de significado sem ficar literal demais:
+O símbolo une três camadas de significado:
 
 1. **Silhueta de mariposa** simétrica e leve.
 2. **Asas superiores em forma de livro aberto**, com nervuras suaves sugerindo páginas.
-3. **Gota de luz âmbar** entre as antenas representando o foco do abajur — o ponto de atração.
+3. **Gota de luz âmbar** entre as antenas representando o foco do abajur.
 
 | Arquivo | Uso recomendado |
 | --- | --- |
 | `brand/logo-mark.svg` | Símbolo isolado para avatares, selo de cards, loading e cabeçalhos compactos. |
 | `brand/logo-full-dark.svg` | Marca completa (símbolo + wordmark `mariposa`) sobre fundos escuros. |
 | `brand/logo-full-light.svg` | Marca completa sobre fundos claros/papel. |
-| `brand/favicon.svg` | Ícone de aplicativo (iOS/Android/PWA) com fundo `#0F0D14`, halo âmbar e cantos arredondados (`rx=28`). |
-
-**Regras básicas:**
-- Manter área de respiro mínima equivalente a `0.5x` a altura do ponto de luz ao redor do símbolo.
-- Nunca distorcer proporções nem aplicar sombra pesada colorida atrás da marca sobre fundos claros.
-- Em tamanhos abaixo de `24px`, usar apenas o símbolo (`logo-mark.svg`).
+| `brand/palette-strip.svg` | Faixa oficial da paleta **Ateliê Mariposa** exibida no README. |
+| `brand/favicon.svg` | Ícone de aplicativo (iOS/Android/PWA). |
 
 ---
 
 ## 3. Paletas de Cor & Tokens
 
-O Mariposa usa **dois temas oficiais**. O tema **Meia-Noite** é o padrão por conforto visual na leitura noturna e destaque natural das capas e lombadas coloridas.
+O Mariposa possui **dois temas oficiais persistidos** no **MySQL (`User.theme`)** e no **`localStorage`** (com script anti-flash em `apps/web/index.html`).
 
-### Tema Escuro — `Meia-Noite` (padrão)
-
-| Token | Hex / Valor | Papel | Contraste aproximado sobre `bg.surface` |
-| --- | --- | --- | --- |
-| `bg.canvas` | `#0F0D14` | Fundo principal (Noite de Veludo) | — |
-| `bg.surface` | `#181521` | Cards, bottom sheets e barras | — |
-| `bg.elevated` | `#221E2E` | Campos, chips, menus elevados | — |
-| `bg.shelfTop` | `#3B2D24` | Topo iluminado da prateleira (Nogueira) | — |
-| `bg.shelfEdge` | `#2A211C` | Frente da ripa de madeira | — |
-| `text.primary` | `#F5EFE6` | Papel Creme — leitura principal | ~15.4:1 (AAA) |
-| `text.secondary` | `#B5AEC2` | Metadados, subtítulos e autores | ~8.1:1 (AAA) |
-| `text.muted` | `#7C758C` | Legendas e rótulos discretos | ~4.2:1 (AA large) |
-| `accent.amber` | `#F2A93B` | **Primária** — Luz de Abajur, CTAs, estrelas | ~9.1:1 (AAA) |
-| `accent.amberGlow` | `#FFCA6B` | Brilho, hover e destaque em cards | ~12.2:1 (AAA) |
-| `accent.iris` | `#9B7EDE` | **Secundária** — Social, Modo Casal, citações | ~5.8:1 (AA+) |
-| `accent.terracotta` | `#E07157` | Destaque quente, DNF, avisos suaves | ~5.9:1 (AA+) |
-| `accent.sage` | `#6BBF8E` | Meta atingida, concluído, sucesso | ~8.3:1 (AAA) |
-| `border.subtle` | `rgba(245, 239, 230, 0.08)` | Linhas divisórias sutis | — |
-
-### Tema Claro — `Papel`
+### Tema Escuro — `Noite sob o Abajur` (padrão)
 
 | Token | Hex / Valor | Papel |
 | --- | --- | --- |
-| `bg.canvas` | `#FAF6EE` | Papel Pólen — fundo diurno aconchegante |
-| `bg.surface` | `#FFFFFF` | Cards limpos sobre papel |
-| `bg.elevated` | `#F2EBDD` | Chips e campos suaves |
-| `bg.shelfTop` | `#C8A986` | Prateleira Carvalho Claro |
-| `bg.shelfEdge` | `#B18E67` | Frente da ripa de madeira |
-| `text.primary` | `#1E1A26` | Nanquim — excelente legibilidade |
-| `text.secondary` | `#5C556B` | Metadados e autores |
-| `text.muted` | `#8C849B` | Rótulos discretos |
-| `accent.amber` | `#C87A19` | Primária com bom contraste no claro |
-| `accent.iris` | `#6D4FC2` | Secundária (Modo Casal / social) |
-| `accent.terracotta` | `#C95239` | Avisos e destaques |
-| `accent.sage` | `#3B8B5E` | Sucesso / metas concluídas |
-| `border.subtle` | `rgba(30, 26, 38, 0.09)` | Linhas divisórias sutis |
+| `bg.canvas` | `#12100E` | Carvão Espresso — fundo noturno quente |
+| `bg.surface` | `#1A1613` | Capa Nogueira — cards, bottom sheets e barras |
+| `bg.elevated` | `#241F1B` | Campos, chips e superfícies elevadas |
+| `text.primary` | `#F4EDE2` | Papel Creme — leitura principal |
+| `text.secondary` | `#B7ACA0` | Metadados, subtítulos e autores |
+| `text.muted` | `#847A6F` | Legendas e rótulos discretos |
+| `accent.amber` | `#DF9E42` | **Primária** — Latão do Abajur, CTAs, estrelas |
+| `accent.amberGlow` | `#F2BE6C` | Destaque em itálicos e brilho suave |
+| `accent.iris` | `#9C7DB8` | **Secundária** — Ameixa Crepuscular, social, Modo Casal |
+| `accent.terracotta` | `#D1654A` | Terracota — alertas suaves, favoritos e DNF |
+| `accent.sage` | `#6FA686` | Verde Sálvia — metas e leituras concluídas |
+| `border.subtle` | `rgba(244, 237, 226, 0.085)` | Fios editoriais |
 
-> Os tokens oficiais em TypeScript vivem em `packages/design-tokens/src/index.ts`, compartilhados entre Web e React Native.
+### Tema Claro — `Papel Pólen`
+
+| Token | Hex / Valor | Papel |
+| --- | --- | --- |
+| `bg.canvas` | `#F5EFE4` | Papel Pólen — creme de livro brasileiro |
+| `bg.surface` | `#FCF9F2` | Folha clara editorial |
+| `bg.elevated` | `#ECE3D3` | Chips e campos suaves |
+| `text.primary` | `#1F1A16` | Tinta Sépia — alto contraste |
+| `text.secondary` | `#5E544B` | Metadados e autores |
+| `text.muted` | `#8F8479` | Rótulos discretos |
+| `accent.amber` | `#B86F19` | Latão escuro para contraste diurno |
+| `accent.iris` | `#6E4F8E` | Secundária (Modo Casal / social) |
+| `accent.terracotta` | `#B94E35` | Avisos e destaques |
+| `accent.sage` | `#3D7A58` | Sucesso / metas concluídas |
+
+### Raios editoriais & barras
+- Raios mais contidos e literários: `--radius-xs: 5px`, `--radius-sm: 7px`, `--radius-md: 10px`, `--radius-lg: 13px`, `--radius-xl: 16px`.
+- Botões (`.btn-primary`, `.btn-secondary`) em `10px`, abas/chips em `8px` e badges em `6px`.
+- Barras de progresso finas (`4px`), estilo marcador de latão.
+
+> Os tokens em CSS vivem em [`apps/web/src/styles/tokens.css`](../apps/web/src/styles/tokens.css) e os tokens compartilhados Web/Expo em [`packages/design-tokens/src/index.ts`](../packages/design-tokens/src/index.ts).
 
 ---
 
 ## 4. Tipografia
 
-Três vozes tipográficas claras (Google Fonts na Web, carregáveis via `expo-font` no React Native):
-
 | Família | Papel | Onde usar |
 | --- | --- | --- |
-| **Fraunces** (`Georgia, serif` fallback) | Editorial & Alma | Wordmark, títulos de tela, nomes de livro, lombadas, citações, cards compartilháveis. |
-| **Plus Jakarta Sans** (`system-ui, sans-serif`) | Interface & Conforto | Botões, navegação, resenhas, filtros, inputs, rótulos e textos de apoio. |
-| **JetBrains Mono** (`monospace`, `tabular-nums`) | Dados & Ritmo | Páginas (`184/432`), porcentagens, datas de leitura, ISBN e estatísticas. |
-
-Escala base mobile:
-- Display / Perfil: `28px` (Fraunces 600, tracking `-0.025em`)
-- Título de tela / Card: `20px–22px` (Fraunces 600)
-- Título de seção: `16px–17px` (Fraunces 600 ou Plus Jakarta 700)
-- Corpo padrão: `14px–15px` (Plus Jakarta 400/500, line-height `1.5`)
-- Micro / Nav / Badges: `11px–12px` (Plus Jakarta 600)
-- Números de progresso: `tabular-nums` para evitar "pulos" ao incrementar páginas.
+| **Fraunces** (`Georgia, serif`) | Editorial & Alma | Wordmark, títulos, itálicos do frontispício (`sob a luz?`), lombadas, citações, algarismos romanos (`I–IV`) e cards. |
+| **Plus Jakarta Sans** | Interface & Conforto | Botões, navegação, resenhas, filtros e rótulos. |
+| **JetBrains Mono** (`tabular-nums`) | Dados & Ritmo | `EX LIBRIS · 2026`, páginas (`308/733`), porcentagens, ISBN e estatísticas. |
 
 ---
 
-## 5. Diretrizes Mobile-First (cara de app real)
+## 5. Diretrizes Mobile-First & Safari iOS
 
-- **Zona do polegar:** ações primárias (check-in, abas, busca e criação de card) concentradas na metade inferior da tela.
-- **Bottom Tab Bar:** 4 abas principais (**Início**, **Feed**, **Estante**, **Mais**) + botão central de destaque (**Explorar** com busca ao vivo e scanner ISBN).
-- **Bottom Sheets em vez de modais desktop:** ficha completa do livro, editor de prateleiras e ajustes sobem da base com *drag handle* e fecham com toque fora.
-- **Áreas de toque:** mínimo de `44×44px` em botões, ícones de tema e controles de paginação.
-- **Safe areas:** respeito a `env(safe-area-inset-top)` e `env(safe-area-inset-bottom)` para uso em modo PWA instalado no iPhone/Android (`apple-mobile-web-app-capable`).
+- **BottomNav acoplada em fluxo flex:** `.bottom-nav-wrap` é filho flex real (`position: relative; flex-shrink: 0`) abaixo de `.app-scroll`, sem sobrepor conteúdo. A aba ativa exibe um traço superior fino em latão e o botão central `Explorar` tem formato quadrado-arredondado (`10px`).
+- **Prevenção de auto-zoom no iOS Safari:**
+  - Viewport com `maximum-scale=1.0, viewport-fit=cover`.
+  - Regra mobile/touch garantindo `font-size: 16px !important` em todos os campos de texto (`input`, `textarea`, `select`).
+  - `touch-action: manipulation` para evitar double-tap zoom em toques rápidos.
+  - Listener em `window.visualViewport` oculta a BottomNav enquanto o teclado virtual está aberto (`html[data-keyboard='open']`) e reseta deslocamento externo ao fechar.
+- **Scroll lock com contagem de referências (`scrollLock.ts`):** trava `.app-scroll` e `html/body` enquanto qualquer sheet/modal está aberto, bloqueia *overscroll* / *rubber-band* para o fundo e preserva o `scrollTop` exato na abertura e fechamento (inclusive em overlays aninhados como livro → lightbox).
+- **Gestos nativos (`useSheetGesture.ts`):** arraste para cima/baixo no handle e expansão suave ao rolar o conteúdo.
 
 ---
 
 ## 6. Componentes Assinatura
 
-### A. Estante Virtual com Lombadas 3D & Capas Reais (`Bookshelf3D`)
-- Cada livro é exibido em pé sobre uma ripa de madeira (*Nogueira*, *Carvalho* ou *Espresso*) com borda iluminada e sombra projetada.
-- **Capas reais na lombada:** quando há `coverUrl` validada no catálogo, a lombada aplica a arte real com scrim para legibilidade e miniatura da capa na base.
-- **Largura proporcional ao número de páginas** (aprox. `28px` para livros curtos até `54px` para calhamaços de 700+ páginas) e variação sutil de altura (`158px–188px`).
-- **Andares customizáveis:** visualização empilhada combinando prateleiras padrão e prateleiras criadas livremente pelo usuário (públicas ou privadas, com ordenação de livros e andares).
-- **Alternância instantânea** para grade de capas quando o usuário prefere ver a arte frontal.
+### A. Estante Virtual em Nichos com Aparadores em L (`Bookshelf3D` + `ShelfBookend`)
+- Cada andar renderiza um **nicho sombreado** com tábua em relevo em 3 madeiras: **Nogueira** (`walnut`), **Carvalho** (`oak`) e **Espresso** (`espresso`).
+- **Aparadores arquitetônicos em L por prateleira (`viewBox="0 0 58 134"`):** todos os 10 temas (*Terra-Média*, *Arrakis*, *Abajur*, *Mundo Bruxo*, *Scadrial*, *Basgiath*, *Westeros*, *Prythian*, *Olimpo* e *Gatinho*) compartilham base horizontal metálica apoiada na madeira (com aba deslizando sob o livro), cantoneira interna e parede vertical encostada na lombada.
+- **Capas reais na lombada** com fallback automático `onError` para lombada editorial (sem ícone de imagem quebrada).
+- **Seletor inline** direto em cada prateleira e **prévia ao vivo** no editor `Personalizar prateleira`.
 
-### B. Estúdio de Cards Compartilháveis (`ShareCardStudio`)
-- Inspirado no apelo imediato do Letterboxd, porém feito para livros.
-- Formatos prontos em alta resolução via **HTML5 Canvas** (exportação PNG local sem CORS):
-  - **Story (9:16 — 1080×1920)** para Instagram Stories / WhatsApp Status / TikTok.
-  - **Feed (4:5 — 1080×1350)** para Instagram Feed.
-  - **X / Twitter (16:9 — 1200×675)** para postagens rápidas e threads.
-- Três temas de card: **Meia-Noite** (clássico Mariposa), **Papel Editorial** (minimalista creme) e **Cor do Livro** (usa a cor da lombada/capa).
+### B. Perfil estilo *Ex Libris* (`ProfileShelfTab`)
+- Cartão com borda dupla interna, cabeçalho monoespaçado `EX LIBRIS · 2026 | @handle`, bio em itálico `Fraunces`, 3 métricas divididas por fios finos (`Lidos | Páginas | Gerar Card`) e **Top 4 Favoritos** numerado em algarismos romanos (`I`, `II`, `III`, `IV`).
+
+### C. Estúdio de Cards Personalizável (`ShareCardStudio`)
+- Exportação **PNG em alta resolução via HTML5 Canvas** em **Story 9:16**, **Feed 4:5** e **X 16:9**.
+- 6 presets, **3 seletores manuais de cor**, fundo com blur da capa, selo superior editável, progresso, detalhes, moods e citação editável.
+
+### D. Visualização de Capa em Tela Cheia (`BookProfileSheet`)
+- Renderizada via `createPortal(..., document.body)` com backdrop escuro, metadados da edição e fechamento por toque fora ou `Esc`.
 
 ---
 
 ## 7. Iconografia Autoral (`Mariposa Ink & Brass`)
 
-- **Substituição completa de ícones genéricos:** o app não depende de `lucide-react`; todos os **61 ícones SVG** são próprios e vivem em [`apps/web/src/components/icons/`](../apps/web/src/components/icons/).
-- **Linguagem duotone editorial:** traço `1.65` com cantos arredondados (`round`) combinado com uma camada tonal translúcida (`fillOpacity` de `0.15` no repouso e `0.28` no estado `active`), preservando preenchimento sólido em estados marcados (estrelas avaliadas e coração curtido).
-- **Metáforas literárias:** nicho de leitura (`Home`), gota de abajur (`Flame`), estante com livro inclinado (`Library`), lupa de latão (`Search`), ampulheta (`Timer`), aspas serifadas (`Quote`), selo de cera (`AlertTriangle` para spoilers), olho com cílios (`Eye`), pena/tinteiro (`Pencil`), cartão story (`Share2`), e-reader (`Tablet`) e lua com estrela (`Moon`).
-- **Vitrine de referência:** acessível via `?dev=brand` na aba de sistema de marca (`MARIPOSA_ICON_SHOWCASE`).
+- **61 ícones SVG próprios** em [`apps/web/src/components/icons/`](../apps/web/src/components/icons/), 100% livre de `lucide-react`.
+- Traço `1.65` arredondado + camada duotone suave adaptada ao estado ativo.
+- Vitrine de referência acessível via `?dev=brand`.
