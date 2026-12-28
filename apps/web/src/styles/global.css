@@ -714,6 +714,22 @@ button {
     0 8px 18px rgba(0, 0, 0, 0.32);
 }
 
+/* Bloqueio global da rolagem do fundo quando qualquer modal/sheet estiver aberto */
+html.mariposa-scroll-locked,
+html.mariposa-scroll-locked body,
+html:has(.sheet-overlay, .cover-lightbox-overlay),
+body:has(.sheet-overlay, .cover-lightbox-overlay) {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+html.mariposa-scroll-locked .app-scroll,
+.app-frame:has(.sheet-overlay, .cover-lightbox-overlay) .app-scroll {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
 /* Bottom Sheet / Modal */
 .sheet-overlay {
   position: fixed;
@@ -725,6 +741,8 @@ button {
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
+  overscroll-behavior: contain;
+  touch-action: none;
   animation: fadeIn 0.2s ease;
 }
 
@@ -733,7 +751,8 @@ button {
   max-width: 480px;
   max-height: 88dvh;
   overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
   background: var(--bg-surface);
   border-top: 1px solid var(--border-strong);
@@ -1265,6 +1284,8 @@ input[type='range'].mariposa-range::-webkit-slider-thumb {
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overscroll-behavior: contain;
+  touch-action: none;
   animation: fadeInOverlay 0.2s ease;
 }
 

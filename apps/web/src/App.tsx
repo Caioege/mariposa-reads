@@ -48,6 +48,7 @@ import { EditProfileSheet } from './components/EditProfileSheet';
 import { ShelfEditorSheet } from './components/ShelfEditorSheet';
 import { SkoobMigrationWizard } from './components/SkoobMigrationWizard';
 import { UserAvatar } from './components/UserAvatar';
+import { useScrollLock } from './lib/scrollLock';
 
 function readInitialQueryParams() {
   if (typeof window === 'undefined') {
@@ -456,6 +457,9 @@ export const App: React.FC = () => {
   };
 
   const otherReaders = users.filter((u) => u.id !== currentUser?.id);
+
+  // Bloqueia rolagem do fundo para sheets sem useSheetGesture
+  useScrollLock(Boolean(buddyInviteBookId || statsOpen || shelfEditorOpen));
 
   // Rota oculta de desenvolvedor (?dev=brand)
   if (initialParams.devBrand) {

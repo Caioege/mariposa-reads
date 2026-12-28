@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, X } from './icons';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { normalizeIsbn } from '@mariposa/shared';
+import { useScrollLock } from '../lib/scrollLock';
 
 interface BarcodeScannerModalProps {
   onDetected: (isbn: string) => void;
@@ -12,6 +13,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   onDetected,
   onClose,
 }) => {
+  useScrollLock(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [manualIsbn, setManualIsbn] = useState('');

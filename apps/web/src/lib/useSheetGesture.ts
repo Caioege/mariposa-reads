@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { useScrollLock } from './scrollLock';
 
 interface UseSheetGestureOptions {
   onClose: () => void;
@@ -17,6 +18,7 @@ export function useSheetGesture({
   expandable = false,
   initialExpanded = false,
 }: UseSheetGestureOptions) {
+  useScrollLock(true);
   const [expanded, setExpanded] = useState(initialExpanded);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
