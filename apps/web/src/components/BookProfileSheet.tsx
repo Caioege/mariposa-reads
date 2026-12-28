@@ -8,6 +8,7 @@ import {
   Heart,
   HeartHandshake,
   Lock,
+  Maximize2,
   MessageCircle,
   Palette,
   Quote,
@@ -118,6 +119,22 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
   const [coverDraft, setCoverDraft] = useState('');
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [openCommentsFor, setOpenCommentsFor] = useState<string | null>(null);
+  const [coverExpanded, setCoverExpanded] = useState(false);
+  const [lightboxImgFailed, setLightboxImgFailed] = useState(false);
+
+  useEffect(() => {
+    setCoverExpanded(false);
+    setLightboxImgFailed(false);
+  }, [bookId]);
+
+  useEffect(() => {
+    if (!coverExpanded) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCoverExpanded(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [coverExpanded]);
 
   const loadDetails = useCallback(async () => {
     setLoading(true);
@@ -300,9 +317,18 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
               <div className="sheet-handle" style={{ position: 'relative', zIndex: 2 }} />
 
               <div style={{ position: 'relative', zIndex: 2, display: 'flex', gap: 14 }}>
-                <div style={{ width: 104, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  className="cover-expand-btn"
+                  onClick={() => setCoverExpanded(true)}
+                  aria-label="Ver capa em tela cheia"
+                  title="Toque para ampliar a capa"
+                >
                   <BookCover book={book} size="sm" />
-                </div>
+                  <span className="cover-expand-badge" aria-hidden="true">
+                    <Maximize2 size={11} />
+                  </span>
+                </button>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                     <h2
@@ -1062,6 +1088,68 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
           </div>
         )}
       </div>
+
+      {coverExpanded && book && (
+        <div
+          className="cover-lightbox-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Capa de ${book.title}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setCoverExpanded(false);
+          }}
+        >
+          <button
+            type="button"
+            className="icon-btn cover-lightbox-close"
+            onClick={(e) => {
+              e.stopPropagation();
+              setCoverExpanded(false);
+            }}
+            aria-label="Fechar visualização da capa"
+          >
+            <X size={20} />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}
+          >
+            {proxiedCover && !lightboxImgFailed ? (
+              <img
+                src={proxiedCover}
+                alt={`Capa de ${book.title}`}
+                className="cover-lightbox-img"
+                onError={() => setLightboxImgFailed(true)}
+              />
+            ) : (
+              <div style={{ width: 'min(74vw, 310px)' }}>
+                <BookCover book={book} size="lg" />
+              </div>
+            )}
+
+            <div style={{ textAlign: 'center', maxWidth: 340 }}>
+              <div
+                className="serif"
+                style={{ fontSize: 20, fontWeight: 600, color: '#F5EFE6', lineHeight: 1.2 }}
+              >
+                {book.title}
+              </div>
+              <div style={{ fontSize: 13.5, color: '#B5AEC2', marginTop: 4 }}>
+                {book.author}
+              </div>
+              <div
+                className="mono"
+                style={{ fontSize: 11, color: 'rgba(245,239,230,0.62)', marginTop: 8 }}
+              >
+                {book.publisher} · {book.year} · {book.pages} pág.
+                {book.isbn13 ? ` · ${book.isbn13}` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
