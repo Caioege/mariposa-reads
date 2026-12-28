@@ -33,7 +33,7 @@ async function bootstrap() {
     console.log(`🦋 [Mariposa API] ${dbStatus.message}`);
   }
 
-  registerHealthRoutes(app, {
+  registerHealthRoutes(app, repo, {
     storage: repo.kind,
     databaseConfigured: dbStatus.configured,
     databaseConnected: dbStatus.connected,

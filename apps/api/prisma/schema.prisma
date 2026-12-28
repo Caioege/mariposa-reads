@@ -67,16 +67,16 @@ model Book {
   id             String   @id @default(cuid())
   isbn13         String?  @unique @db.VarChar(13)
   isbn10         String?  @db.VarChar(10)
-  title          String
+  title          String   @db.VarChar(300)
   subtitle       String?
-  author         String
+  author         String   @db.VarChar(255)
   additionalInfo String?
   publisher      String?
   publishedYear  Int?
   language       String   @default("pt-BR")
   pages          Int?
   synopsis       String?  @db.Text
-  coverUrl       String?
+  coverUrl       String?  @db.VarChar(1000)
   genres         Json?
   spineColor     String   @default("#2D4A53") @db.VarChar(16)
   spineAccent    String   @default("#F2A93B") @db.VarChar(16)
@@ -90,6 +90,7 @@ model Book {
   buddyReads BuddyRead[]
 
   @@index([matchHash])
+  @@index([isbn10])
   @@index([title])
   @@index([author])
 }

@@ -140,9 +140,9 @@ function mapOpenLibraryDoc(doc: NonNullable<OpenLibrarySearchResponse['docs']>[n
   const isbn13 = doc.isbn?.find((i) => i.replace(/\D/g, '').length === 13);
   const isbn10 = doc.isbn?.find((i) => i.replace(/[^0-9Xx]/g, '').length === 10);
   const coverUrl = doc.cover_i
-    ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`
+    ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg?default=false`
     : isbn13
-      ? `https://covers.openlibrary.org/b/isbn/${isbn13}-L.jpg`
+      ? `https://covers.openlibrary.org/b/isbn/${isbn13}-L.jpg?default=false`
       : undefined;
   const style = pickFallbackBookStyle(`${doc.title}:${author}`);
 
@@ -220,7 +220,7 @@ export async function lookupBookByIsbn(rawIsbn: string): Promise<BookSearchResul
   const coverUrl =
     brasilData?.cover_url?.replace(/^http:\/\//i, 'https://') ??
     googleMatch?.coverUrl ??
-    `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`;
+    `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
 
   const style = pickFallbackBookStyle(`${title}:${author}`);
 

@@ -445,10 +445,11 @@ export class PrismaLibraryRepository implements LibraryRepository {
         OR: [
           { title: { contains: q } },
           { author: { contains: q } },
-          ...(digits.length >= 10 ? [{ isbn13: digits }] : []),
+          ...(digits.length >= 10 ? [{ isbn13: digits }, { isbn10: digits }] : []),
         ],
       },
-      take: 10,
+      take: 16,
+      orderBy: [{ updatedAt: 'desc' }],
     });
 
     return found.map((b) => {
@@ -474,6 +475,134 @@ export class PrismaLibraryRepository implements LibraryRepository {
         coverMotif: mapped.coverMotif,
       };
     });
+  }
+
+  async findLocalBookByIsbn(isbn: string): Promise<BookSearchResult | null> {
+    const digits = isbn.replace(/[^0-9Xx]/g, '').toUpperCase();
+    if (digits.length < 10) return null;
+
+    const b = await this.prisma.book.findFirst({
+      where: {
+        OR: [{ isbn13: digits }, { isbn10: digits }],
+      },
+    });
+    if (!b) return null;
+
+    const mapped = mapPrismaBook(b);
+    return {
+      id: mapped.id,
+      title: mapped.title,
+      author: mapped.author,
+      isbn13: mapped.isbn13,
+      isbn10: mapped.isbn10,
+      pages: mapped.pages,
+      year: mapped.year,
+      publisher: mapped.publisher,
+      synopsis: mapped.synopsis,
+      coverUrl: mapped.coverUrl,
+      genres: mapped.genres,
+      source: 'local',
+      externalId: mapped.id,
+      spineColor: mapped.spineColor,
+      spineAccent: mapped.spineAccent,
+      spineTextColor: mapped.spineTextColor,
+      coverSecondary: mapped.coverSecondary,
+      coverMotif: mapped.coverMotif,
+    };
+  }
+
+  async upsertCatalogBooks(books: BookSearchResult[]): Promise<BookSearchResult[]> {
+    const saved: BookSearchResult[] = [];
+
+    for (const item of books) {
+      const safeTitle = item.title.trim().slice(0, 300);
+      const safeAuthor = item.author.trim().slice(0, 255);
+      if (!safeTitle) continue;
+
+      const matchHash = buildMatchHash(safeTitle, safeAuthor);
+      const safeIsbn13 = item.isbn13?.slice(0, 13) || null;
+      const safeIsbn10 = item.isbn10?.slice(0, 10) || null;
+      const safeCoverUrl = item.coverUrl?.slice(0, 1000) || null;
+      const safePublisher =
+        item.publisher && item.publisher !== 'Editora não informada'
+          ? item.publisher.slice(0, 190)
+          : null;
+
+      try {
+        let existing = safeIsbn13
+          ? await this.prisma.book.findUnique({ where: { isbn13: safeIsbn13 } })
+          : null;
+
+        if (!existing) {
+          existing = await this.prisma.book.findFirst({ where: { matchHash } });
+        }
+
+        if (existing) {
+          const updated = await this.prisma.book.update({
+            where: { id: existing.id },
+            data: {
+              isbn13: existing.isbn13 ?? safeIsbn13,
+              isbn10: existing.isbn10 ?? safeIsbn10,
+              coverUrl: existing.coverUrl ?? safeCoverUrl,
+              synopsis: existing.synopsis || item.synopsis || null,
+              publisher: existing.publisher ?? safePublisher,
+              pages: existing.pages ?? (item.pages > 0 ? item.pages : null),
+              publishedYear: existing.publishedYear ?? (item.year || null),
+              genres:
+                Array.isArray(existing.genres) && existing.genres.length > 0
+                  ? existing.genres
+                  : item.genres,
+            },
+          });
+          const mapped = mapPrismaBook(updated);
+          saved.push({
+            ...item,
+            id: mapped.id,
+            isbn13: mapped.isbn13,
+            isbn10: mapped.isbn10,
+            coverUrl: mapped.coverUrl,
+            synopsis: mapped.synopsis,
+            publisher: mapped.publisher,
+            pages: mapped.pages,
+            year: mapped.year,
+            genres: mapped.genres,
+          });
+        } else {
+          const created = await this.prisma.book.create({
+            data: {
+              isbn13: safeIsbn13,
+              isbn10: safeIsbn10,
+              title: safeTitle,
+              author: safeAuthor,
+              publisher: safePublisher,
+              publishedYear: item.year || null,
+              pages: item.pages > 0 ? item.pages : 260,
+              synopsis: item.synopsis || null,
+              coverUrl: safeCoverUrl,
+              genres: item.genres ?? [],
+              spineColor: item.spineColor.slice(0, 16),
+              spineAccent: item.spineAccent.slice(0, 16),
+              externalSource: item.source.slice(0, 32),
+              externalId: item.externalId?.slice(0, 128) ?? null,
+              matchHash,
+            },
+          });
+          saved.push({
+            ...item,
+            id: created.id,
+          });
+        }
+      } catch {
+        // Em caso de corrida de unique isbn13, devolve o item original sem quebrar a busca
+        saved.push(item);
+      }
+    }
+
+    return saved;
+  }
+
+  async getCatalogCount(): Promise<number> {
+    return this.prisma.book.count();
   }
 
   async addBook(userId: string | undefined, payload: AddBookPayload): Promise<UserBook> {

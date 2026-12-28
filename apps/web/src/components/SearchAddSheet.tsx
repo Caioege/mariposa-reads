@@ -44,6 +44,7 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
   const [loading, setLoading] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [results, setResults] = useState<BookSearchResult[]>([]);
+  const [searchMeta, setSearchMeta] = useState<{ fromLocalCount: number; fetchedOnlineCount: number } | null>(null);
   const [searched, setSearched] = useState(false);
 
   const [manualTitle, setManualTitle] = useState('');
@@ -53,18 +54,23 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
   const [manualCover, setManualCover] = useState('');
   const [manualIsbn, setManualIsbn] = useState('');
 
-  const runSearch = async (term: string) => {
+  const runSearch = async (term: string, fresh = false) => {
     const clean = term.trim();
     if (clean.length < 2) return;
     setQuery(clean);
     setLoading(true);
     setSearched(true);
     try {
-      const items = await searchBooks(clean);
-      setResults(items);
+      const data = await searchBooks(clean, { fresh });
+      setResults(data.results);
+      setSearchMeta({
+        fromLocalCount: data.fromLocalCount,
+        fetchedOnlineCount: data.fetchedOnlineCount,
+      });
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Erro ao buscar livros.');
       setResults([]);
+      setSearchMeta(null);
     } finally {
       setLoading(false);
     }
@@ -293,6 +299,37 @@ export const SearchAddSheet: React.FC<SearchAddSheetProps> = ({
 
             {!loading && results.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 16 }}>
+                {searchMeta && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      padding: '7px 10px',
+                      borderRadius: 10,
+                      background: 'var(--bg-elevated)',
+                      fontSize: 11,
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    <span>
+                      {searchMeta.fetchedOnlineCount > 0
+                        ? `⚡ ${searchMeta.fetchedOnlineCount} novo(s) salvo(s) no MySQL`
+                        : `⚡ Resposta direta do cache MySQL (${searchMeta.fromLocalCount})`}
+                    </span>
+                    {searchMeta.fetchedOnlineCount === 0 && (
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        style={{ padding: '2px 7px', fontSize: 11, color: 'var(--accent-amber)' }}
+                        onClick={() => runSearch(query, true)}
+                      >
+                        Buscar mais nas APIs
+                      </button>
+                    )}
+                  </div>
+                )}
                 {results.map((book) => {
                   const proxied = getCoverProxyUrl(book.coverUrl);
                   return (

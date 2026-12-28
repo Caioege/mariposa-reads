@@ -240,6 +240,8 @@ export interface ApiHealth {
   databaseConnected: boolean;
   message: string;
   googleBooksKeyConfigured: boolean;
+  catalogBooksCount?: number;
+  cachedCoversCount?: number;
 }
 
 export interface AddBookPayload {

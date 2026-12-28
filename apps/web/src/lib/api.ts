@@ -124,11 +124,28 @@ export async function getLibrary(userId?: string): Promise<LibraryResponse> {
   return requestJson<LibraryResponse>(`/api/library${query}`);
 }
 
-export async function searchBooks(query: string): Promise<BookSearchResult[]> {
-  const data = await requestJson<{ results: BookSearchResult[] }>(
-    `/api/books/search?q=${encodeURIComponent(query)}`,
-  );
-  return data.results;
+export interface SearchBooksResponse {
+  results: BookSearchResult[];
+  fromLocalCount: number;
+  fetchedOnlineCount: number;
+}
+
+export async function searchBooks(
+  query: string,
+  options?: { fresh?: boolean },
+): Promise<SearchBooksResponse> {
+  const params = new URLSearchParams({ q: query });
+  if (options?.fresh) params.set('fresh', '1');
+  const data = await requestJson<{
+    results: BookSearchResult[];
+    fromLocalCount?: number;
+    fetchedOnlineCount?: number;
+  }>(`/api/books/search?${params.toString()}`);
+  return {
+    results: data.results,
+    fromLocalCount: data.fromLocalCount ?? 0,
+    fetchedOnlineCount: data.fetchedOnlineCount ?? 0,
+  };
 }
 
 export async function addBookToLibrary(payload: AddBookPayload): Promise<UserBook> {

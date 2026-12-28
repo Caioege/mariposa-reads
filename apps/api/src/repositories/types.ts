@@ -53,6 +53,9 @@ export interface LibraryRepository {
   ): Promise<UserProfile | null>;
   getLibrary(userId?: string): Promise<LibraryResponse>;
   searchLocalBooks(query: string): Promise<BookSearchResult[]>;
+  findLocalBookByIsbn(isbn: string): Promise<BookSearchResult | null>;
+  upsertCatalogBooks(books: BookSearchResult[]): Promise<BookSearchResult[]>;
+  getCatalogCount(): Promise<number>;
   addBook(userId: string | undefined, payload: AddBookPayload): Promise<UserBook>;
   updateUserBook(userBookId: string, payload: UpdateUserBookPayload): Promise<UserBook | null>;
   deleteUserBook(userBookId: string): Promise<boolean>;

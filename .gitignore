@@ -11,3 +11,5 @@ npm-debug.log*
 Thumbs.db
 coverage/
 *.tsbuildinfo
+.cache/
+apps/api/.cache/

@@ -87,6 +87,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
   private passwordHashes = new Map<string, string>();
   private booksByUser = new Map<string, UserBook[]>();
+  private catalogCache = new Map<string, BookSearchResult>();
   private shelvesByUser = new Map<string, CustomShelf[]>();
   private sessions: StoredSession[] = [];
   private buddyReads: BuddyRead[] = [];
@@ -319,17 +320,23 @@ export class MemoryLibraryRepository implements LibraryRepository {
     const seen = new Set<string>();
     const results: BookSearchResult[] = [];
 
+    const checkAndPush = (item: BookSearchResult) => {
+      const key = item.isbn13 || buildMatchHash(item.title, item.author);
+      if (seen.has(key)) return;
+      const hit =
+        item.title.toLowerCase().includes(q) ||
+        item.author.toLowerCase().includes(q) ||
+        (digits.length >= 10 &&
+          ((item.isbn13 ?? '').includes(digits) || (item.isbn10 ?? '').includes(digits)));
+      if (!hit) return;
+      seen.add(key);
+      results.push(item);
+    };
+
     for (const shelf of this.booksByUser.values()) {
       for (const ub of shelf) {
         const b = ub.book;
-        if (seen.has(b.id)) continue;
-        const hit =
-          b.title.toLowerCase().includes(q) ||
-          b.author.toLowerCase().includes(q) ||
-          (digits.length >= 10 && (b.isbn13 ?? '').includes(digits));
-        if (!hit) continue;
-        seen.add(b.id);
-        results.push({
+        checkAndPush({
           id: b.id,
           title: b.title,
           author: b.author,
@@ -352,7 +359,46 @@ export class MemoryLibraryRepository implements LibraryRepository {
       }
     }
 
+    for (const cached of this.catalogCache.values()) {
+      checkAndPush(cached);
+    }
+
     return results;
+  }
+
+  async findLocalBookByIsbn(isbn: string): Promise<BookSearchResult | null> {
+    const digits = isbn.replace(/[^0-9Xx]/g, '').toUpperCase();
+    if (digits.length < 10) return null;
+    const found = await this.searchLocalBooks(digits);
+    return found[0] ?? null;
+  }
+
+  async upsertCatalogBooks(books: BookSearchResult[]): Promise<BookSearchResult[]> {
+    const saved: BookSearchResult[] = [];
+    for (const b of books) {
+      const key = b.isbn13 || buildMatchHash(b.title, b.author);
+      const prev = this.catalogCache.get(key);
+      const merged: BookSearchResult = prev
+        ? {
+            ...prev,
+            coverUrl: prev.coverUrl || b.coverUrl,
+            synopsis: prev.synopsis || b.synopsis,
+            pages: prev.pages || b.pages,
+          }
+        : { ...b };
+      this.catalogCache.set(key, merged);
+      saved.push(merged);
+    }
+    return saved;
+  }
+
+  async getCatalogCount(): Promise<number> {
+    const ids = new Set<string>();
+    for (const shelf of this.booksByUser.values()) {
+      for (const ub of shelf) ids.add(ub.book.isbn13 || buildMatchHash(ub.book.title, ub.book.author));
+    }
+    for (const key of this.catalogCache.keys()) ids.add(key);
+    return ids.size;
   }
 
   async addBook(userId: string | undefined, payload: AddBookPayload): Promise<UserBook> {
