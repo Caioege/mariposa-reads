@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Flame,
   Lock,
@@ -14,7 +14,8 @@ import {
   Calendar,
   Upload,
 } from './icons';
-import type { BuddyRead, UserBook, UserProfile } from '@mariposa/shared';
+import type { BuddyRead, FocusRoomSummary, UserBook, UserProfile } from '@mariposa/shared';
+import { listFocusRooms } from '../lib/api';
 import { BrandLogo } from './BrandLogo';
 import { BookCover } from './BookCover';
 import { UserAvatar } from './UserAvatar';
@@ -27,10 +28,11 @@ interface HomeTabProps {
   buddyReads: BuddyRead[];
   onSelectBook: (item: UserBook) => void;
   onQuickProgress: (userBookId: string, deltaPages: number) => void;
-  onOpenTimer: (item: UserBook) => void;
+  onOpenTimer: (item: UserBook, roomName?: string) => void;
   onOpenStats: () => void;
   onOpenAccount: () => void;
   onOpenSearch: () => void;
+  onOpenSkoobWizard: () => void;
   onGoToImport: () => void;
   onGoToShelf: () => void;
 }
@@ -47,9 +49,19 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   onOpenStats,
   onOpenAccount,
   onOpenSearch,
+  onOpenSkoobWizard,
   onGoToImport,
   onGoToShelf,
 }) => {
+  const [focusRooms, setFocusRooms] = useState<FocusRoomSummary[]>([]);
+
+  useEffect(() => {
+    listFocusRooms()
+      .then(setFocusRooms)
+      .catch(() => {});
+  }, []);
+
+  const liveParticipantsCount = focusRooms.reduce((sum, r) => sum + r.participants.length, 0);
   const currentYear = new Date().getFullYear();
   const hour = new Date().getHours();
   const greetingText = hour >= 5 && hour < 12 ? 'Bom dia' : hour >= 12 && hour < 18 ? 'Boa tarde' : 'Boa noite';
@@ -258,14 +270,51 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 <Search size={14} /> Explorar catálogo
               </button>
               {books.length === 0 && (
-                <button type="button" className="btn-secondary" onClick={onGoToImport}>
-                  <Upload size={14} /> Importar CSV
+                <button type="button" className="btn-secondary" onClick={onOpenSkoobWizard}>
+                  <Upload size={14} /> Migrar do Skoob
+                </button>
+              )}
+              {books.length === 0 && (
+                <button type="button" className="btn-ghost" onClick={onGoToImport}>
+                  Outras importações
                 </button>
               )}
             </div>
           </div>
         )}
       </div>
+
+      {/* Salas de foco: Abajur Coletivo */}
+      {reading.length > 0 && (
+        <button
+          type="button"
+          className="surface-card"
+          onClick={() => onOpenTimer(reading[0], 'Corujão Literário')}
+          style={{
+            width: '100%',
+            textAlign: 'left',
+            marginTop: 14,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            background:
+              'radial-gradient(circle at 90% 10%, var(--accent-amber-soft), transparent 60%), var(--bg-surface)',
+          }}
+        >
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, fontWeight: 700, color: 'var(--accent-amber)' }}>
+              <Flame size={13} /> Abajur Coletivo
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+              {liveParticipantsCount > 0
+                ? `${liveParticipantsCount} leitor(es) focado(s) agora · entrar na sala`
+                : 'Inicie um sprint de 25 min com outros leitores'}
+            </div>
+          </div>
+          <span className="tag-badge amber">Entrar</span>
+        </button>
+      )}
 
       {/* Leitura a Dois */}
       {buddyReads.length > 0 && (

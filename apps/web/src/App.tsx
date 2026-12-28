@@ -46,6 +46,7 @@ import { ReadingTimerSheet } from './components/ReadingTimerSheet';
 import { StatsRetrospectiveSheet } from './components/StatsRetrospectiveSheet';
 import { EditProfileSheet } from './components/EditProfileSheet';
 import { ShelfEditorSheet } from './components/ShelfEditorSheet';
+import { SkoobMigrationWizard } from './components/SkoobMigrationWizard';
 import { UserAvatar } from './components/UserAvatar';
 
 function readInitialQueryParams() {
@@ -110,10 +111,13 @@ export const App: React.FC = () => {
   // Unified full book profile modal (by bookId / isbn)
   const [activeBookId, setActiveBookId] = useState<string | null>(null);
   const [timerBook, setTimerBook] = useState<UserBook | null>(null);
+  const [timerRoom, setTimerRoom] = useState<string | undefined>(undefined);
   const [statsOpen, setStatsOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [shelfEditorOpen, setShelfEditorOpen] = useState(false);
   const [editingShelf, setEditingShelf] = useState<CustomShelf | null>(null);
+  const [skoobWizardOpen, setSkoobWizardOpen] = useState(false);
+  const [exploreInitialQuery, setExploreInitialQuery] = useState<string | undefined>(undefined);
   const [buddyInviteBookId, setBuddyInviteBookId] = useState<string | null>(null);
   const [cardStudioBookId, setCardStudioBookId] = useState<string | undefined>(undefined);
   const [cardStudioOpen, setCardStudioOpen] = useState(false);
@@ -508,13 +512,17 @@ export const App: React.FC = () => {
                   buddyReads={buddyReads}
                   onSelectBook={(item) => setActiveBookId(item.bookId)}
                   onQuickProgress={handleQuickProgress}
-                  onOpenTimer={(item) => setTimerBook(item)}
+                  onOpenTimer={(item, roomName) => {
+                    setTimerRoom(roomName);
+                    setTimerBook(item);
+                  }}
                   onOpenStats={() => setStatsOpen(true)}
                   onOpenAccount={() => {
                     setMoreSection('account');
                     setActiveTab('more');
                   }}
                   onOpenSearch={() => setActiveTab('explore')}
+                  onOpenSkoobWizard={() => setSkoobWizardOpen(true)}
                   onGoToImport={() => {
                     setMoreSection('import');
                     setActiveTab('more');
@@ -526,6 +534,9 @@ export const App: React.FC = () => {
               {activeTab === 'feed' && (
                 <FeedTab
                   user={currentUser}
+                  users={users}
+                  books={books}
+                  onUsersChange={setUsers}
                   onOpenBook={(bookId) => setActiveBookId(bookId)}
                   onToast={(msg) => setToast(msg)}
                 />
@@ -533,6 +544,8 @@ export const App: React.FC = () => {
 
               {activeTab === 'explore' && (
                 <ExploreTab
+                  initialQuery={exploreInitialQuery}
+                  onConsumeInitialQuery={() => setExploreInitialQuery(undefined)}
                   onOpenBook={(bookId) => setActiveBookId(bookId)}
                   onQuickAdd={handleAddBook}
                   onToast={(msg) => setToast(msg)}
@@ -559,6 +572,11 @@ export const App: React.FC = () => {
                   }}
                   onReorderShelves={handleReorderShelves}
                   onUpdateBookendTheme={handleUpdateBookendTheme}
+                  onSearchAuthor={(author) => {
+                    setExploreInitialQuery(author);
+                    setActiveTab('explore');
+                  }}
+                  onOpenSkoobWizard={() => setSkoobWizardOpen(true)}
                 />
               )}
 
@@ -575,6 +593,7 @@ export const App: React.FC = () => {
                   }}
                   onOpenEditProfile={() => setEditProfileOpen(true)}
                   onOpenStats={() => setStatsOpen(true)}
+                  onOpenSkoobWizard={() => setSkoobWizardOpen(true)}
                   onUpdateShelfTheme={handleUpdateShelfTheme}
                   onUpdateBookendTheme={handleUpdateBookendTheme}
                   onLogout={handleLogout}
@@ -592,6 +611,7 @@ export const App: React.FC = () => {
                 currentUser={currentUser}
                 shelves={shelves}
                 onClose={() => setActiveBookId(null)}
+                onSelectOtherBook={(otherId) => setActiveBookId(otherId)}
                 onAddBook={handleAddBook}
                 onPatch={handlePatchBook}
                 onAddNote={handleAddNote}
@@ -669,8 +689,23 @@ export const App: React.FC = () => {
             {timerBook && (
               <ReadingTimerSheet
                 item={timerBook}
-                onClose={() => setTimerBook(null)}
+                initialRoomName={timerRoom}
+                onClose={() => {
+                  setTimerBook(null);
+                  setTimerRoom(undefined);
+                }}
                 onSaveSession={handleSaveSession}
+              />
+            )}
+
+            {skoobWizardOpen && (
+              <SkoobMigrationWizard
+                onComplete={(lib) => {
+                  applyLibrary(lib);
+                  setActiveTab('shelf');
+                }}
+                onClose={() => setSkoobWizardOpen(false)}
+                onToast={(msg) => setToast(msg)}
               />
             )}
 

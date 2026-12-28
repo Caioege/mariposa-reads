@@ -10,7 +10,9 @@ import type {
   FeedCommentItem,
   FeedFilter,
   FeedItem,
+  FeedPollItem,
   FeedTargetType,
+  FocusRoomSummary,
   HardcoverStatus,
   ImportResultSummary,
   LibraryResponse,
@@ -457,4 +459,67 @@ export async function addFeedComment(payload: {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+export async function uploadBookCover(dataUrl: string): Promise<{ coverUrl: string }> {
+  return requestJson<{ coverUrl: string }>('/api/books/cover-upload', {
+    method: 'POST',
+    body: JSON.stringify({ dataUrl }),
+  });
+}
+
+export async function toggleFollowUser(
+  targetUserId: string,
+): Promise<{ following: boolean; followersCount: number }> {
+  return requestJson(`/api/users/${encodeURIComponent(targetUserId)}/follow`, {
+    method: 'POST',
+  });
+}
+
+export async function listPolls(): Promise<FeedPollItem[]> {
+  const data = await requestJson<{ polls: FeedPollItem[] }>('/api/polls');
+  return data.polls;
+}
+
+export async function createPoll(payload: {
+  question: string;
+  options: { label: string; bookId?: string }[];
+}): Promise<FeedPollItem> {
+  return requestJson<FeedPollItem>('/api/polls', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function votePoll(pollId: string, optionId: string): Promise<FeedPollItem> {
+  return requestJson<FeedPollItem>(`/api/polls/${encodeURIComponent(pollId)}/vote`, {
+    method: 'POST',
+    body: JSON.stringify({ optionId }),
+  });
+}
+
+export async function deletePoll(pollId: string): Promise<void> {
+  await requestJson(`/api/polls/${encodeURIComponent(pollId)}`, { method: 'DELETE' });
+}
+
+export async function listFocusRooms(): Promise<FocusRoomSummary[]> {
+  const data = await requestJson<{ rooms: FocusRoomSummary[] }>('/api/focus-rooms');
+  return data.rooms;
+}
+
+export async function joinFocusRoom(payload: {
+  roomName: string;
+  bookTitle: string;
+  userBookId?: string;
+  targetMinutes: number;
+}): Promise<FocusRoomSummary[]> {
+  const data = await requestJson<{ rooms: FocusRoomSummary[] }>('/api/focus-rooms/join', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return data.rooms;
+}
+
+export async function leaveFocusRoom(): Promise<void> {
+  await requestJson('/api/focus-rooms/leave', { method: 'POST' });
 }

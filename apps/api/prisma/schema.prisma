@@ -77,6 +77,11 @@ model User {
   authAccounts        AuthAccount[]
   feedLikes           FeedLike[]
   feedComments        FeedComment[]
+  following           UserFollow[]       @relation("UserFollowing")
+  followers           UserFollow[]       @relation("UserFollowers")
+  polls               FeedPoll[]
+  pollVotes           FeedPollVote[]
+  focusSessions       FocusRoomSession[]
 }
 
 model FeedLike {
@@ -140,17 +145,23 @@ model Book {
   spineAccent    String   @default("#F2A93B") @db.VarChar(16)
   externalSource String?  @db.VarChar(32)
   externalId     String?  @db.VarChar(128)
+  workType       String   @default("book") @db.VarChar(24)
+  seriesName     String?  @db.VarChar(180)
+  seriesOrder    Decimal? @db.Decimal(5, 1)
+  sourceUrl      String?  @db.VarChar(500)
   matchHash      String   @db.VarChar(191)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  userBooks  UserBook[]
-  buddyReads BuddyRead[]
+  userBooks   UserBook[]
+  buddyReads  BuddyRead[]
+  pollOptions FeedPollOption[]
 
   @@index([matchHash])
   @@index([isbn10])
   @@index([title])
   @@index([author])
+  @@index([seriesName])
 }
 
 model UserBook {
@@ -167,6 +178,7 @@ model UserBook {
   favoriteRank     Int? // 1..4 (Top 4 estilo Letterboxd)
   review           String?       @db.Text
   reviewHasSpoiler Boolean       @default(false)
+  reviewCriteria   Json?
   dnfReason        String?       @db.VarChar(200)
   moods        Json?
   spineColor   String?       @db.VarChar(16) // Override pessoal
@@ -318,4 +330,78 @@ model ExternalConnection {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, provider])
+}
+
+model UserFollow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model FeedPoll {
+  id        String    @id @default(cuid())
+  userId    String
+  question  String    @db.VarChar(240)
+  closesAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  options FeedPollOption[]
+  votes   FeedPollVote[]
+
+  @@index([createdAt])
+}
+
+model FeedPollOption {
+  id       String  @id @default(cuid())
+  pollId   String
+  bookId   String?
+  label    String  @db.VarChar(160)
+  position Int     @default(0)
+
+  poll  FeedPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  book  Book?          @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  votes FeedPollVote[]
+
+  @@index([pollId, position])
+}
+
+model FeedPollVote {
+  id        String   @id @default(cuid())
+  pollId    String
+  optionId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  poll   FeedPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option FeedPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+  @@index([optionId])
+}
+
+model FocusRoomSession {
+  id            String   @id @default(cuid())
+  userId        String
+  userBookId    String?
+  roomName      String   @db.VarChar(80)
+  bookTitle     String   @db.VarChar(220)
+  targetMinutes Int      @default(25)
+  startedAt     DateTime @default(now())
+  expiresAt     DateTime
+  isActive      Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([isActive, expiresAt])
+  @@index([userId])
 }

@@ -61,8 +61,18 @@ export function registerUserRoutes(app: FastifyInstance, repo: LibraryRepository
   app.get('/api/users', async (request, reply) => {
     const authUserId = requireAuth(request, reply);
     if (!authUserId) return;
-    const users = await repo.listUsers();
+    const users = await repo.listUsers(authUserId);
     return { users };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/users/:id/follow', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
+    if (request.params.id === authUserId) {
+      return reply.status(400).send({ error: 'Você não pode seguir a si mesmo.' });
+    }
+    const result = await repo.toggleFollow(authUserId, request.params.id);
+    return result;
   });
 
   app.patch<{ Params: { id: string } }>('/api/users/:id', async (request, reply) => {

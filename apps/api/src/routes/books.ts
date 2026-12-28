@@ -1,3 +1,7 @@
+import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buildMatchHash, normalizeIsbn } from '@mariposa/shared';
@@ -178,6 +182,49 @@ export function registerBookRoutes(app: FastifyInstance, repo: LibraryRepository
     }
 
     return { checked: missing.length, updated };
+  });
+
+  app.post('/api/books/cover-upload', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
+    const parsed = z.object({ dataUrl: z.string().min(32).max(1_100_000) }).safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Envie uma capa válida (até 750KB).' });
+    }
+    const match = parsed.data.dataUrl.trim().match(/^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) {
+      return reply.status(400).send({ error: 'Formato inválido. Use PNG, JPG ou WebP.' });
+    }
+    const ext = match[1] === 'image/png' ? 'png' : match[1] === 'image/jpeg' ? 'jpg' : 'webp';
+    const buffer = Buffer.from(match[2], 'base64');
+    if (buffer.length < 32 || buffer.length > 750 * 1024) {
+      return reply.status(400).send({ error: 'A imagem precisa ter no máximo 750KB.' });
+    }
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const coversDir = path.resolve(here, '..', '..', 'uploads', 'covers');
+    await fs.mkdir(coversDir, { recursive: true });
+    const fileName = `work-${Date.now()}-${Math.floor(Math.random() * 10000)}.${ext}`;
+    await fs.writeFile(path.join(coversDir, fileName), buffer);
+    return reply.status(201).send({ coverUrl: `/api/covers/${fileName}` });
+  });
+
+  app.get<{ Params: { filename: string } }>('/api/covers/:filename', async (request, reply) => {
+    const fileName = request.params.filename;
+    if (!/^[a-zA-Z0-9_-]+\.(webp|jpg|jpeg|png)$/.test(fileName)) {
+      return reply.status(400).send({ error: 'Nome de arquivo inválido.' });
+    }
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const coversDir = path.resolve(here, '..', '..', 'uploads', 'covers');
+    const targetPath = path.resolve(coversDir, fileName);
+    if (!targetPath.startsWith(coversDir + path.sep) || !existsSync(targetPath)) {
+      return reply.status(404).send({ error: 'Capa não encontrada.' });
+    }
+    const ext = path.extname(targetPath).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/webp';
+    const buffer = await fs.readFile(targetPath);
+    reply.header('Content-Type', mime);
+    reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    return reply.send(buffer);
   });
 
   app.get<{ Querystring: { url?: string } }>('/api/books/cover-proxy', async (request, reply) => {

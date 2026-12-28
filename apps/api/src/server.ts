@@ -19,6 +19,8 @@ import { registerShelfRoutes } from './routes/shelves';
 import { registerStatsRoutes } from './routes/stats';
 import { registerImportRoutes } from './routes/imports';
 import { registerFeedRoutes } from './routes/feed';
+import { registerPollRoutes } from './routes/polls';
+import { registerFocusRoutes } from './routes/focus';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -136,6 +138,8 @@ async function bootstrap() {
   registerShelfRoutes(app, repo);
   registerStatsRoutes(app, repo);
   registerFeedRoutes(app, repo);
+  registerPollRoutes(app, repo);
+  registerFocusRoutes(app, repo);
   registerImportRoutes(app, repo);
 
   const servingWeb = await registerStaticWeb(app);

@@ -27,6 +27,7 @@ import type {
   BookFormat,
   CustomShelf,
   ReadingStatus,
+  ReviewCriteria,
   UpdateUserBookPayload,
   UserBook,
   UserProfile,
@@ -48,6 +49,7 @@ interface BookProfileSheetProps {
   currentUser: UserProfile;
   shelves: CustomShelf[];
   onClose: () => void;
+  onSelectOtherBook?: (bookId: string) => void;
   onAddBook: (payload: AddBookPayload) => Promise<void>;
   onPatch: (userBookId: string, patch: UpdateUserBookPayload) => Promise<void>;
   onAddNote: (
@@ -80,6 +82,24 @@ const SPINE_SWATCHES = [
   '#C46C7B', '#2E6378', '#3A2E47', '#5B6250', '#9E322D',
 ];
 
+const MOOD_OPTIONS = [
+  'Emocionante', 'Poético', 'Viciante', 'Tenso',
+  'Aconchegante', 'Reflexivo', 'Divertido', 'Sombrio',
+];
+
+const WORK_TYPE_LABELS: Record<string, string> = {
+  fanfic: 'Fanfic',
+  webnovel: 'Webnovel',
+  comic: 'HQ / Mangá',
+};
+
+const CRITERIA_ITEMS: { key: keyof ReviewCriteria; label: string }[] = [
+  { key: 'plot', label: 'Enredo' },
+  { key: 'characters', label: 'Personagens' },
+  { key: 'writing', label: 'Escrita' },
+  { key: 'pace', label: 'Ritmo' },
+];
+
 function formatRelativeDate(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diffMs / 60000);
@@ -97,6 +117,7 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
   currentUser,
   shelves,
   onClose,
+  onSelectOtherBook,
   onAddBook,
   onPatch,
   onAddNote,
@@ -115,6 +136,9 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
   // Review editor
   const [reviewText, setReviewText] = useState('');
   const [reviewSpoiler, setReviewSpoiler] = useState(false);
+  const [reviewCriteria, setReviewCriteria] = useState<ReviewCriteria>({});
+  const [reviewMoods, setReviewMoods] = useState<string[]>([]);
+  const [showDetailedCriteria, setShowDetailedCriteria] = useState(false);
   const [noteInput, setNoteInput] = useState('');
   const [sealSpoiler, setSealSpoiler] = useState(false);
   const [sliderPage, setSliderPage] = useState(0);
@@ -148,6 +172,8 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
       setSliderPage(data.myUserBook?.currentPage ?? 0);
       setReviewText(data.myUserBook?.review ?? '');
       setReviewSpoiler(Boolean(data.myUserBook?.reviewHasSpoiler));
+      setReviewCriteria(data.myUserBook?.reviewCriteria ?? {});
+      setReviewMoods(data.myUserBook?.moods ?? []);
       setCoverDraft(data.book.coverUrl ?? '');
     } catch {
       onToast('Não foi possível abrir o cadastro deste livro.');
@@ -195,9 +221,12 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
       await handleQuickAdd('read');
       return;
     }
+    const hasCriteria = Object.values(reviewCriteria).some((v) => typeof v === 'number' && v > 0);
     await handlePatchAndRefresh({
       review: reviewText.trim() || null,
       reviewHasSpoiler: reviewSpoiler,
+      reviewCriteria: hasCriteria ? reviewCriteria : null,
+      moods: reviewMoods,
     });
     onToast(reviewSpoiler ? 'Resenha publicada com aviso de spoiler!' : 'Resenha publicada!');
   };
@@ -365,6 +394,15 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                     <span className="tag-badge mono">{book.pages} pág.</span>
                     <span className="tag-badge">{book.year}</span>
                     <span className="tag-badge">{book.publisher}</span>
+                    {book.workType && book.workType !== 'book' && (
+                      <span className="tag-badge iris">{WORK_TYPE_LABELS[book.workType] ?? book.workType}</span>
+                    )}
+                    {book.seriesName && (
+                      <span className="tag-badge amber">
+                        {book.seriesName}
+                        {book.seriesOrder !== undefined ? ` · #${book.seriesOrder}` : ''}
+                      </span>
+                    )}
                   </div>
 
                   {/* Community score badge */}
@@ -644,6 +682,58 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                     </div>
                   </div>
 
+                  {/* Na mesma série / saga */}
+                  {details.seriesBooks && details.seriesBooks.length > 1 && (
+                    <div className="surface-card" style={{ padding: 12 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <span style={{ fontSize: 12, fontWeight: 700 }}>
+                          Série: {book.seriesName}
+                        </span>
+                        <span className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                          {details.seriesBooks.filter((sb) => sb.myStatus === 'read').length}/
+                          {details.seriesBooks.length} lidos
+                        </span>
+                      </div>
+                      <div className="chip-row" style={{ gap: 10 }}>
+                        {details.seriesBooks.map((sb) => {
+                          const isCurrent = sb.id === book.id;
+                          return (
+                            <button
+                              key={sb.id}
+                              type="button"
+                              disabled={isCurrent}
+                              onClick={() => onSelectOtherBook?.(sb.id)}
+                              className={`series-mini-card ${isCurrent ? 'current' : ''}`}
+                            >
+                              <div
+                                style={{
+                                  width: 56,
+                                  height: 82,
+                                  borderRadius: 7,
+                                  background: sb.coverUrl
+                                    ? `url("${getCoverProxyUrl(sb.coverUrl)}") center/cover`
+                                    : sb.spineColor,
+                                  marginBottom: 4,
+                                  position: 'relative',
+                                }}
+                              >
+                                {sb.seriesOrder !== undefined && (
+                                  <span className="series-order-badge mono">#{sb.seriesOrder}</span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: 10.5, fontWeight: 600, maxWidth: 64, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {sb.title}
+                              </div>
+                              <div style={{ fontSize: 9.5, color: sb.myStatus === 'read' ? 'var(--accent-sage)' : 'var(--text-muted)' }}>
+                                {sb.myStatus === 'read' ? '✓ Lido' : sb.myStatus === 'reading' ? 'Lendo' : isCurrent ? 'Atual' : 'Ver'}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Personal tracking controls if in shelf */}
                   {myUb && (
                     <>
@@ -866,6 +956,71 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                       value={reviewText}
                       onChange={(e) => setReviewText(e.target.value)}
                     />
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ fontSize: 11.5, marginTop: 6, color: 'var(--accent-iris)' }}
+                      onClick={() => setShowDetailedCriteria((v) => !v)}
+                    >
+                      {showDetailedCriteria
+                        ? '− Esconder critérios e clima'
+                        : '+ Detalhar critérios (Enredo, Personagens, Escrita, Ritmo) & Clima'}
+                    </button>
+
+                    {showDetailedCriteria && (
+                      <div className="criteria-editor-box">
+                        {CRITERIA_ITEMS.map((item) => {
+                          const val = reviewCriteria[item.key] ?? 0;
+                          return (
+                            <div key={item.key} className="criteria-row">
+                              <span>{item.label}</span>
+                              <div className="criteria-dots">
+                                {[1, 2, 3, 4, 5].map((score) => (
+                                  <button
+                                    key={score}
+                                    type="button"
+                                    className={`criteria-dot ${val >= score ? 'active' : ''}`}
+                                    onClick={() =>
+                                      setReviewCriteria((prev) => ({
+                                        ...prev,
+                                        [item.key]: val === score ? undefined : score,
+                                      }))
+                                    }
+                                  >
+                                    {score}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
+                          Clima da leitura:
+                        </div>
+                        <div className="chip-row">
+                          {MOOD_OPTIONS.map((mood) => {
+                            const active = reviewMoods.includes(mood);
+                            return (
+                              <button
+                                key={mood}
+                                type="button"
+                                className={`chip ${active ? 'active' : ''}`}
+                                style={{ padding: '4px 10px', fontSize: 11 }}
+                                onClick={() =>
+                                  setReviewMoods((prev) =>
+                                    active ? prev.filter((m) => m !== mood) : [...prev, mood].slice(0, 6),
+                                  )
+                                }
+                              >
+                                {mood}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       className="btn-primary"

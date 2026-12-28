@@ -34,7 +34,14 @@ interface ProfileShelfTabProps {
   onEditShelf: (shelf: CustomShelf) => void;
   onReorderShelves: (shelfIds: string[]) => Promise<void>;
   onUpdateBookendTheme: (bookendTheme: string) => Promise<void>;
+  onSearchAuthor?: (author: string) => void;
+  onOpenSkoobWizard?: () => void;
 }
+
+const MONTH_NAMES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+];
 
 export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
   user,
@@ -49,6 +56,8 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
   onEditShelf,
   onReorderShelves,
   onUpdateBookendTheme,
+  onSearchAuthor,
+  onOpenSkoobWizard,
 }) => {
   const [activeFilter, setActiveFilter] = useState<string>('stacked');
   const [viewMode, setViewMode] = useState<'spines' | 'covers'>('spines');
@@ -127,6 +136,45 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
     (sum, b) => sum + (b.status === 'read' ? b.book.pages : b.currentPage),
     0,
   );
+
+  const authorsMap = useMemo(() => {
+    const groups = new Map<string, UserBook[]>();
+    books.forEach((ub) => {
+      const key = ub.book.author.trim();
+      const arr = groups.get(key) ?? [];
+      arr.push(ub);
+      groups.set(key, arr);
+    });
+    return Array.from(groups.entries())
+      .map(([author, items]) => {
+        const rated = items.map((i) => i.rating).filter((r): r is number => typeof r === 'number' && r > 0);
+        const avg = rated.length > 0 ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
+        return {
+          author,
+          items,
+          readCount: items.filter((i) => i.status === 'read').length,
+          avgRating: avg,
+        };
+      })
+      .sort((a, b) => b.items.length - a.items.length || a.author.localeCompare(b.author));
+  }, [books]);
+
+  const monthlyGroups = useMemo(() => {
+    const map = new Map<string, { label: string; sortKey: string; items: UserBook[]; pages: number }>();
+    books
+      .filter((b) => b.status === 'read' && b.finishedAt)
+      .forEach((ub) => {
+        const m = ub.finishedAt!.match(/^(\d{4})-(\d{2})/);
+        if (!m) return;
+        const key = `${m[1]}-${m[2]}`;
+        const monthLabel = `${MONTH_NAMES[Math.max(0, Math.min(11, Number(m[2]) - 1))]} ${m[1]}`;
+        const entry = map.get(key) ?? { label: monthLabel, sortKey: key, items: [], pages: 0 };
+        entry.items.push(ub);
+        entry.pages += ub.book.pages;
+        map.set(key, entry);
+      });
+    return Array.from(map.values()).sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+  }, [books]);
 
   const moveShelfOrder = async (index: number, delta: -1 | 1) => {
     const target = index + delta;
@@ -379,6 +427,20 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
         >
           <Layers size={12} /> Andares
         </button>
+        <button
+          type="button"
+          className={`chip ${activeFilter === 'authors' ? 'active' : ''}`}
+          onClick={() => setActiveFilter('authors')}
+        >
+          Autores ({authorsMap.length})
+        </button>
+        <button
+          type="button"
+          className={`chip ${activeFilter === 'monthly' ? 'active' : ''}`}
+          onClick={() => setActiveFilter('monthly')}
+        >
+          <Calendar size={12} /> Por mês
+        </button>
         {SHELF_DEFINITIONS.map((shelf) => (
           <button
             key={shelf.id}
@@ -510,9 +572,16 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
               <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
                 Adicione seu primeiro livro para ver as lombadas reais ganharem vida na prateleira.
               </p>
-              <button type="button" className="btn-primary" onClick={onOpenSearch}>
-                <Plus size={14} /> Adicionar primeiro livro
-              </button>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button type="button" className="btn-primary" onClick={onOpenSearch}>
+                  <Plus size={14} /> Adicionar primeiro livro
+                </button>
+                {onOpenSkoobWizard && (
+                  <button type="button" className="btn-secondary" onClick={onOpenSkoobWizard}>
+                    Migrar do Skoob
+                  </button>
+                )}
+              </div>
             </section>
           )}
           {predefinedRows.map((row) => (
@@ -556,6 +625,85 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
             <FolderPlus size={15} color="var(--accent-amber)" />
             Criar nova prateleira personalizada
           </button>
+        </div>
+      ) : activeFilter === 'authors' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+          {authorsMap.length === 0 ? (
+            <div className="surface-card" style={{ textAlign: 'center', padding: 24, fontSize: 13, color: 'var(--text-secondary)' }}>
+              Adicione livros para montar seu mapa de autores.
+            </div>
+          ) : (
+            authorsMap.map((group) => (
+              <section key={group.author} className="surface-card" style={{ padding: 13 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="serif" style={{ fontSize: 16, fontWeight: 600 }}>
+                      {group.author}
+                    </div>
+                    <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                      {group.readCount}/{group.items.length} lido(s)
+                      {group.avgRating ? ` · média ★ ${group.avgRating.toFixed(1)}` : ''}
+                    </div>
+                  </div>
+                  {onSearchAuthor && (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ fontSize: 11, color: 'var(--accent-amber)' }}
+                      onClick={() => onSearchAuthor(group.author)}
+                    >
+                      Explorar mais →
+                    </button>
+                  )}
+                </div>
+                <div className="chip-row" style={{ gap: 8 }}>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectBook(item)}
+                      style={{ border: 'none', background: 'transparent', padding: 0, width: 58, flexShrink: 0 }}
+                    >
+                      <BookCover book={item.book} size="xs" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))
+          )}
+        </div>
+      ) : activeFilter === 'monthly' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+          {monthlyGroups.length === 0 ? (
+            <div className="surface-card" style={{ textAlign: 'center', padding: 24, fontSize: 13, color: 'var(--text-secondary)' }}>
+              Conclua um livro com data para ver sua linha do tempo mensal.
+            </div>
+          ) : (
+            monthlyGroups.map((group) => (
+              <section key={group.sortKey} className="surface-card" style={{ padding: 13 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div className="serif" style={{ fontSize: 16, fontWeight: 600 }}>
+                    {group.label}
+                  </div>
+                  <span className="tag-badge amber mono">
+                    {group.items.length} livro(s) · {group.pages.toLocaleString('pt-BR')} pág.
+                  </span>
+                </div>
+                <div className="chip-row" style={{ gap: 8 }}>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectBook(item)}
+                      style={{ border: 'none', background: 'transparent', padding: 0, width: 58, flexShrink: 0 }}
+                    >
+                      <BookCover book={item.book} size="xs" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))
+          )}
         </div>
       ) : (
         <>

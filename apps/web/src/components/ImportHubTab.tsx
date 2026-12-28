@@ -32,12 +32,14 @@ import {
 interface ImportHubTabProps {
   userId: string;
   onLibraryReplaced: (lib: LibraryResponse) => void;
+  onOpenSkoobWizard?: () => void;
   onToast: (msg: string) => void;
 }
 
 export const ImportHubTab: React.FC<ImportHubTabProps> = ({
   userId,
   onLibraryReplaced,
+  onOpenSkoobWizard,
   onToast,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -183,6 +185,38 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({
           CSV (Skoob/Goodreads/StoryGraph), destaques do Kindle e sync GraphQL do Hardcover.
         </p>
       </header>
+
+      {onOpenSkoobWizard && (
+        <button
+          type="button"
+          className="surface-card"
+          onClick={onOpenSkoobWizard}
+          style={{
+            width: '100%',
+            textAlign: 'left',
+            marginBottom: 14,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            borderColor: 'var(--accent-amber)',
+            background:
+              'radial-gradient(circle at 92% 10%, var(--accent-amber-soft), transparent 60%), var(--bg-surface)',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--accent-amber)' }}>
+              Assistente guiado do Skoob
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Passo a passo visual em 3 etapas — zero livros perdidos
+            </div>
+          </div>
+          <span className="btn-primary" style={{ minHeight: 32, padding: '4px 12px', fontSize: 11.5 }}>
+            Iniciar
+          </span>
+        </button>
+      )}
 
       {/* CSV Upload */}
       <section

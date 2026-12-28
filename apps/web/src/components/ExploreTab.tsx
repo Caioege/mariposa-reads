@@ -22,8 +22,11 @@ import {
 import { extractSpineColorsFromCover } from '../lib/colorExtract';
 import { BookCover } from './BookCover';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
+import { ManualWorkSheet } from './ManualWorkSheet';
 
 interface ExploreTabProps {
+  initialQuery?: string;
+  onConsumeInitialQuery?: () => void;
   onOpenBook: (bookId: string) => void;
   onQuickAdd: (payload: AddBookPayload) => Promise<void>;
   onToast: (msg: string) => void;
@@ -47,6 +50,8 @@ const SOURCE_LABELS: Record<BookSearchResult['source'], string> = {
 };
 
 export const ExploreTab: React.FC<ExploreTabProps> = ({
+  initialQuery,
+  onConsumeInitialQuery,
   onOpenBook,
   onQuickAdd,
   onToast,
@@ -58,6 +63,7 @@ export const ExploreTab: React.FC<ExploreTabProps> = ({
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -65,6 +71,14 @@ export const ExploreTab: React.FC<ExploreTabProps> = ({
       .then(setTrending)
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (initialQuery && initialQuery.trim().length >= 2) {
+      runSearch(initialQuery);
+      onConsumeInitialQuery?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery]);
 
   const runSearch = async (term: string, fresh = false) => {
     const clean = term.trim();
@@ -149,13 +163,23 @@ export const ExploreTab: React.FC<ExploreTabProps> = ({
 
   return (
     <div>
-      <header style={{ marginBottom: 14 }}>
-        <h1 className="serif" style={{ margin: 0, fontSize: 25, letterSpacing: '-0.025em' }}>
-          Explorar
-        </h1>
-        <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-          Toque em qualquer livro para ler a sinopse, notas e resenhas da comunidade
-        </p>
+      <header style={{ marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+        <div>
+          <h1 className="serif" style={{ margin: 0, fontSize: 25, letterSpacing: '-0.025em' }}>
+            Explorar
+          </h1>
+          <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+            Sinopses, notas e obras sem ISBN
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn-secondary"
+          style={{ minHeight: 34, padding: '5px 11px', fontSize: 11.5, flexShrink: 0 }}
+          onClick={() => setManualOpen(true)}
+        >
+          <Plus size={13} color="var(--accent-amber)" /> Manual / Fic
+        </button>
       </header>
 
       {/* Search bar + camera scanner */}
@@ -433,6 +457,14 @@ export const ExploreTab: React.FC<ExploreTabProps> = ({
             onToast(`ISBN detectado: ${isbn}`);
             runSearch(isbn);
           }}
+        />
+      )}
+
+      {manualOpen && (
+        <ManualWorkSheet
+          onSave={onQuickAdd}
+          onClose={() => setManualOpen(false)}
+          onToast={onToast}
         />
       )}
     </div>

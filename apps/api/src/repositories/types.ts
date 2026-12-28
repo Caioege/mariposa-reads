@@ -8,7 +8,9 @@ import type {
   FeedCommentItem,
   FeedFilter,
   FeedItem,
+  FeedPollItem,
   FeedTargetType,
+  FocusRoomSummary,
   HardcoverStatus,
   ImportPreviewRow,
   ImportResultSummary,
@@ -58,7 +60,7 @@ export interface UpsertOAuthUserInput {
 
 export interface LibraryRepository {
   readonly kind: 'mysql' | 'memory';
-  listUsers(): Promise<UserProfile[]>;
+  listUsers(viewerUserId?: string): Promise<UserProfile[]>;
   getUserById(id: string): Promise<UserProfile | null>;
   authenticateUser(identifier: string, password: string): Promise<UserProfile | null>;
   registerUser(input: CreateUserInput & { password: string }): Promise<UserProfile>;
@@ -143,4 +145,22 @@ export interface LibraryRepository {
   ): Promise<FeedCommentItem>;
   listBooksMissingCover(limit?: number): Promise<Book[]>;
   updateBookCover(bookId: string, coverUrl: string): Promise<void>;
+  toggleFollow(
+    followerId: string,
+    targetUserId: string,
+  ): Promise<{ following: boolean; followersCount: number }>;
+  listPolls(viewerUserId?: string): Promise<FeedPollItem[]>;
+  createPoll(
+    userId: string,
+    question: string,
+    options: { label: string; bookId?: string }[],
+  ): Promise<FeedPollItem>;
+  votePoll(userId: string, pollId: string, optionId: string): Promise<FeedPollItem | null>;
+  deletePoll(userId: string, pollId: string): Promise<boolean>;
+  listFocusRooms(viewerUserId?: string): Promise<FocusRoomSummary[]>;
+  joinFocusRoom(
+    userId: string,
+    input: { roomName: string; bookTitle: string; userBookId?: string; targetMinutes: number },
+  ): Promise<FocusRoomSummary[]>;
+  leaveFocusRoom(userId: string): Promise<void>;
 }

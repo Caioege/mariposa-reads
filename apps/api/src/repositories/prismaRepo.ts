@@ -26,7 +26,9 @@ import type {
   FeedCommentItem,
   FeedFilter,
   FeedItem,
+  FeedPollItem,
   FeedTargetType,
+  FocusRoomSummary,
   HardcoverStatus,
   ImportPreviewRow,
   ImportResultSummary,
@@ -36,10 +38,12 @@ import type {
   ReadingSessionItem,
   ReadingStatsResponse,
   ReadingStatus,
+  ReviewCriteria,
   TrendingBookItem,
   UpdateUserBookPayload,
   UserBook,
   UserProfile,
+  WorkType,
 } from '@mariposa/shared';
 import { hashPassword, verifyPassword } from '../lib/auth';
 import type {
@@ -158,6 +162,10 @@ function mapPrismaBook(
     spineAccent: string;
     externalSource: string | null;
     externalId: string | null;
+    workType?: string | null;
+    seriesName?: string | null;
+    seriesOrder?: { toNumber(): number } | number | null;
+    sourceUrl?: string | null;
   },
   overrideSpineColor?: string | null,
   overrideSpineAccent?: string | null,
@@ -167,6 +175,18 @@ function mapPrismaBook(
   const genres = Array.isArray(book.genres)
     ? book.genres.filter((g): g is string => typeof g === 'string')
     : [];
+  const rawOrder = book.seriesOrder;
+  const seriesOrder =
+    rawOrder === null || rawOrder === undefined
+      ? undefined
+      : typeof rawOrder === 'number'
+        ? rawOrder
+        : rawOrder.toNumber();
+  const wt = book.workType;
+  const workType: WorkType | undefined =
+    wt === 'fanfic' || wt === 'webnovel' || wt === 'comic' || wt === 'book'
+      ? wt
+      : undefined;
 
   return {
     id: book.id,
@@ -187,8 +207,29 @@ function mapPrismaBook(
     spineTextColor: getContrastTextHex(spineColor),
     coverSecondary: darkenHex(spineColor, 0.58),
     coverMotif: style.coverMotif,
+    workType,
+    seriesName: book.seriesName ?? undefined,
+    seriesOrder,
+    sourceUrl: book.sourceUrl ?? undefined,
   };
 }
+
+function parseReviewCriteria(raw: unknown): ReviewCriteria | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const out: ReviewCriteria = {};
+  if (typeof obj.plot === 'number') out.plot = obj.plot;
+  if (typeof obj.characters === 'number') out.characters = obj.characters;
+  if (typeof obj.writing === 'number') out.writing = obj.writing;
+  if (typeof obj.pace === 'number') out.pace = obj.pace;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+const DEFAULT_FOCUS_ROOMS: { roomName: string; description: string; targetMinutes: number }[] = [
+  { roomName: 'Corujão Literário', description: 'Para quem lê madrugada adentro', targetMinutes: 25 },
+  { roomName: 'Sprint 25 min', description: 'Foco rápido sem celular', targetMinutes: 25 },
+  { roomName: 'Clube de Fantasia', description: 'Dragões, magia e mundos densos', targetMinutes: 45 },
+];
 
 export class PrismaLibraryRepository implements LibraryRepository {
   readonly kind = 'mysql' as const;
@@ -229,6 +270,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
       favoriteRank: number | null;
       review: string | null;
       reviewHasSpoiler: boolean;
+      reviewCriteria?: unknown;
       moods: unknown;
       spineColor: string | null;
       spineAccent: string | null;
@@ -269,6 +311,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
       finishedAt: row.finishedAt ? row.finishedAt.toISOString().slice(0, 10) : undefined,
       review: row.review ?? undefined,
       reviewHasSpoiler: row.reviewHasSpoiler,
+      reviewCriteria: parseReviewCriteria(row.reviewCriteria),
       quote,
       notes: row.notes.map((n) => ({
         id: n.id,
@@ -283,9 +326,35 @@ export class PrismaLibraryRepository implements LibraryRepository {
     };
   }
 
-  async listUsers(): Promise<UserProfile[]> {
-    const users = await this.prisma.user.findMany({ orderBy: { createdAt: 'asc' } });
-    return users.map(mapPrismaUser);
+  async listUsers(viewerUserId?: string): Promise<UserProfile[]> {
+    const [users, follows, followerCounts, bookCounts] = await Promise.all([
+      this.prisma.user.findMany({ orderBy: { createdAt: 'asc' } }),
+      viewerUserId
+        ? this.prisma.userFollow.findMany({
+            where: { followerId: viewerUserId },
+            select: { followingId: true },
+          })
+        : Promise.resolve([]),
+      this.prisma.userFollow.groupBy({
+        by: ['followingId'],
+        _count: { _all: true },
+      }),
+      this.prisma.userBook.groupBy({
+        by: ['userId'],
+        _count: { _all: true },
+      }),
+    ]);
+
+    const followingSet = new Set(follows.map((f) => f.followingId));
+    const followersMap = new Map(followerCounts.map((f) => [f.followingId, f._count._all]));
+    const booksMap = new Map(bookCounts.map((b) => [b.userId, b._count._all]));
+
+    return users.map((u) => ({
+      ...mapPrismaUser(u),
+      isFollowing: followingSet.has(u.id),
+      followersCount: followersMap.get(u.id) ?? 0,
+      booksCount: booksMap.get(u.id) ?? 0,
+    }));
   }
 
   async getUserById(id: string): Promise<UserProfile | null> {
@@ -744,6 +813,10 @@ export class PrismaLibraryRepository implements LibraryRepository {
           spineAccent: payload.spineAccent ?? style.spineAccent,
           externalSource: payload.externalSource ?? null,
           externalId: payload.externalId ?? null,
+          workType: payload.workType ?? 'book',
+          seriesName: payload.seriesName?.trim() || null,
+          seriesOrder: payload.seriesOrder ?? null,
+          sourceUrl: payload.sourceUrl?.trim() || null,
           matchHash,
         },
       });
@@ -784,6 +857,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
         isFavorite: (payload.rating ?? 0) >= 5,
         startedAt: status === 'reading' ? new Date() : null,
         finishedAt: status === 'read' ? new Date() : null,
+        moods: payload.moods ?? [],
       },
       include: {
         book: true,
@@ -832,10 +906,22 @@ export class PrismaLibraryRepository implements LibraryRepository {
           : existing.currentPage;
     const progressPct = totalPages > 0 ? Math.min(100, (nextPage / totalPages) * 100) : 0;
 
-    if (payload.coverUrl !== undefined) {
+    if (
+      payload.coverUrl !== undefined ||
+      payload.seriesName !== undefined ||
+      payload.seriesOrder !== undefined ||
+      payload.workType !== undefined
+    ) {
       await this.prisma.book.update({
         where: { id: existing.bookId },
-        data: { coverUrl: payload.coverUrl },
+        data: {
+          ...(payload.coverUrl !== undefined ? { coverUrl: payload.coverUrl } : {}),
+          ...(payload.seriesName !== undefined
+            ? { seriesName: payload.seriesName ? payload.seriesName.trim() : null }
+            : {}),
+          ...(payload.seriesOrder !== undefined ? { seriesOrder: payload.seriesOrder } : {}),
+          ...(payload.workType !== undefined ? { workType: payload.workType } : {}),
+        },
       });
     }
 
@@ -853,6 +939,13 @@ export class PrismaLibraryRepository implements LibraryRepository {
         review: payload.review !== undefined ? payload.review : undefined,
         reviewHasSpoiler:
           payload.reviewHasSpoiler !== undefined ? payload.reviewHasSpoiler : undefined,
+        reviewCriteria:
+          payload.reviewCriteria === null
+            ? undefined
+            : payload.reviewCriteria !== undefined
+              ? (payload.reviewCriteria as object)
+              : undefined,
+        moods: payload.moods !== undefined ? payload.moods : undefined,
         spineColor: payload.spineColor,
         spineAccent: payload.spineAccent,
         readCount: nextStatus === 'read' && existing.readCount === 0 ? 1 : undefined,
@@ -1547,12 +1640,17 @@ export class PrismaLibraryRepository implements LibraryRepository {
 
     const reviews: CommunityReview[] = reviewRows.map((r) => {
       const key = `REVIEW:${r.id}`;
+      const moods = Array.isArray(r.moods)
+        ? r.moods.filter((m): m is string => typeof m === 'string')
+        : [];
       return {
         userBookId: r.id,
         author: this.toActor(r.user),
         rating: r.rating ? r.rating.toNumber() : null,
         review: r.review!.trim(),
         hasSpoiler: r.reviewHasSpoiler,
+        reviewCriteria: parseReviewCriteria(r.reviewCriteria),
+        moods,
         finishedAt: r.finishedAt ? r.finishedAt.toISOString().slice(0, 10) : undefined,
         updatedAt: r.updatedAt.toISOString(),
         likesCount: social.likesCount.get(key) ?? 0,
@@ -1560,6 +1658,24 @@ export class PrismaLibraryRepository implements LibraryRepository {
         comments: social.commentsMap.get(key) ?? [],
       };
     });
+
+    let seriesBooks: BookDetailsResponse['seriesBooks'] = [];
+    if (bookRecord.seriesName) {
+      const related = await this.prisma.book.findMany({
+        where: { seriesName: bookRecord.seriesName },
+        include: { userBooks: { where: { userId: viewer.id } } },
+        orderBy: [{ seriesOrder: 'asc' }, { publishedYear: 'asc' }],
+      });
+      seriesBooks = related.map((rb) => ({
+        id: rb.id,
+        title: rb.title,
+        author: rb.author,
+        coverUrl: rb.coverUrl ?? undefined,
+        spineColor: rb.spineColor,
+        seriesOrder: rb.seriesOrder ? rb.seriesOrder.toNumber() : undefined,
+        myStatus: rb.userBooks[0] ? fromPrismaStatus(rb.userBooks[0].status) : undefined,
+      }));
+    }
 
     const mySessions: ReadingSessionItem[] = mySessionsRaw.map((s) => ({
       id: s.id,
@@ -1580,6 +1696,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
       reviews,
       myUserBook: myRecord ? this.mapUserBook(myRecord) : null,
       mySessions,
+      seriesBooks,
     };
   }
 
@@ -1655,12 +1772,40 @@ export class PrismaLibraryRepository implements LibraryRepository {
   async getFeed(viewerUserId: string | undefined, filter: FeedFilter): Promise<FeedItem[]> {
     const viewer = await this.resolveUserRecord(viewerUserId);
     const onlyMine = filter === 'history';
+    const onlyFollowing = filter === 'following';
+    const onlyTbr = filter === 'tbr';
+
+    let followingIds: string[] = [];
+    if (onlyFollowing) {
+      const rows = await this.prisma.userFollow.findMany({
+        where: { followerId: viewer.id },
+        select: { followingId: true },
+      });
+      followingIds = [viewer.id, ...rows.map((r) => r.followingId)];
+    }
+
+    let tbrBookIds: string[] = [];
+    if (onlyTbr) {
+      const rows = await this.prisma.userBook.findMany({
+        where: { userId: viewer.id, status: 'WANT_TO_READ' },
+        select: { bookId: true },
+      });
+      tbrBookIds = rows.map((r) => r.bookId);
+      if (tbrBookIds.length === 0) return [];
+    }
+
+    const userScope = onlyMine
+      ? { userId: viewer.id }
+      : onlyFollowing
+        ? { userId: { in: followingIds } }
+        : {};
 
     const [reviewRows, sessionRows, noteRows] = await Promise.all([
-      filter === 'all' || filter === 'reviews' || onlyMine
+      filter === 'all' || filter === 'reviews' || onlyMine || onlyFollowing || onlyTbr
         ? this.prisma.userBook.findMany({
             where: {
-              ...(onlyMine ? { userId: viewer.id } : {}),
+              ...userScope,
+              ...(onlyTbr ? { bookId: { in: tbrBookIds } } : {}),
               OR: [{ review: { not: null } }, { status: 'READ' }],
             },
             include: { user: true, book: true },
@@ -1668,17 +1813,21 @@ export class PrismaLibraryRepository implements LibraryRepository {
             take: 25,
           })
         : Promise.resolve([]),
-      filter === 'all' || filter === 'progress' || onlyMine
+      filter === 'all' || filter === 'progress' || onlyMine || onlyFollowing
         ? this.prisma.readingSession.findMany({
-            where: onlyMine ? { userId: viewer.id } : undefined,
+            where: Object.keys(userScope).length > 0 ? userScope : undefined,
             include: { user: true, userBook: { include: { book: true } } },
             orderBy: { readAt: 'desc' },
             take: 25,
           })
         : Promise.resolve([]),
-      filter === 'all' || filter === 'quotes' || onlyMine
+      filter === 'all' || filter === 'quotes' || onlyMine || onlyFollowing || onlyTbr
         ? this.prisma.readingNote.findMany({
-            where: onlyMine ? { userId: viewer.id } : { isPrivate: false },
+            where: {
+              ...userScope,
+              ...(onlyMine ? {} : { isPrivate: false }),
+              ...(onlyTbr ? { userBook: { bookId: { in: tbrBookIds } } } : {}),
+            },
             include: { user: true, userBook: { include: { book: true } } },
             orderBy: { createdAt: 'desc' },
             take: 25,
@@ -1699,6 +1848,9 @@ export class PrismaLibraryRepository implements LibraryRepository {
       const hasReview = Boolean(r.review?.trim());
       if (filter === 'reviews' && !hasReview) continue;
       const key = `REVIEW:${r.id}`;
+      const moods = Array.isArray(r.moods)
+        ? r.moods.filter((m): m is string => typeof m === 'string')
+        : [];
       items.push({
         id: key,
         targetType: 'REVIEW',
@@ -1710,6 +1862,8 @@ export class PrismaLibraryRepository implements LibraryRepository {
         rating: r.rating ? r.rating.toNumber() : null,
         text: hasReview ? r.review!.trim() : undefined,
         hasSpoiler: r.reviewHasSpoiler,
+        reviewCriteria: parseReviewCriteria(r.reviewCriteria),
+        moods,
         likesCount: social.likesCount.get(key) ?? 0,
         likedByMe: social.likedByMe.has(key),
         comments: social.commentsMap.get(key) ?? [],
@@ -1831,6 +1985,212 @@ export class PrismaLibraryRepository implements LibraryRepository {
     await this.prisma.book.update({
       where: { id: bookId },
       data: { coverUrl: coverUrl.slice(0, 1000) },
+    });
+  }
+
+  async toggleFollow(
+    followerId: string,
+    targetUserId: string,
+  ): Promise<{ following: boolean; followersCount: number }> {
+    const existing = await this.prisma.userFollow.findUnique({
+      where: { followerId_followingId: { followerId, followingId: targetUserId } },
+    });
+    if (existing) {
+      await this.prisma.userFollow.delete({ where: { id: existing.id } });
+    } else {
+      await this.prisma.userFollow.create({
+        data: { followerId, followingId: targetUserId },
+      });
+    }
+    const followersCount = await this.prisma.userFollow.count({
+      where: { followingId: targetUserId },
+    });
+    return { following: !existing, followersCount };
+  }
+
+  private mapPoll(
+    poll: {
+      id: string;
+      question: string;
+      createdAt: Date;
+      user: { id: string; name: string; handle: string; avatarUrl: string | null };
+      options: Array<{
+        id: string;
+        label: string;
+        bookId: string | null;
+        book: { id: string; title: string; author: string; coverUrl: string | null; spineColor: string } | null;
+        votes: Array<{ userId: string }>;
+      }>;
+    },
+    viewerUserId?: string,
+  ): FeedPollItem {
+    let totalVotes = 0;
+    let myVoteOptionId: string | undefined;
+    const options = poll.options.map((o) => {
+      const votesCount = o.votes.length;
+      totalVotes += votesCount;
+      const votedByMe = Boolean(viewerUserId && o.votes.some((v) => v.userId === viewerUserId));
+      if (votedByMe) myVoteOptionId = o.id;
+      return {
+        id: o.id,
+        label: o.label,
+        bookId: o.bookId ?? undefined,
+        book: o.book
+          ? {
+              id: o.book.id,
+              title: o.book.title,
+              author: o.book.author,
+              coverUrl: o.book.coverUrl ?? undefined,
+              spineColor: o.book.spineColor,
+            }
+          : undefined,
+        votesCount,
+        votedByMe,
+      };
+    });
+    return {
+      id: poll.id,
+      question: poll.question,
+      author: this.toActor(poll.user),
+      createdAt: poll.createdAt.toISOString(),
+      totalVotes,
+      myVoteOptionId,
+      options,
+    };
+  }
+
+  async listPolls(viewerUserId?: string): Promise<FeedPollItem[]> {
+    const rows = await this.prisma.feedPoll.findMany({
+      include: {
+        user: true,
+        options: {
+          orderBy: { position: 'asc' },
+          include: { book: true, votes: { select: { userId: true } } },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 15,
+    });
+    return rows.map((p) => this.mapPoll(p, viewerUserId));
+  }
+
+  async createPoll(
+    userId: string,
+    question: string,
+    options: { label: string; bookId?: string }[],
+  ): Promise<FeedPollItem> {
+    const created = await this.prisma.feedPoll.create({
+      data: {
+        userId,
+        question,
+        options: {
+          create: options.map((opt, idx) => ({
+            label: opt.label,
+            bookId: opt.bookId ?? null,
+            position: idx,
+          })),
+        },
+      },
+      include: {
+        user: true,
+        options: {
+          orderBy: { position: 'asc' },
+          include: { book: true, votes: { select: { userId: true } } },
+        },
+      },
+    });
+    return this.mapPoll(created, userId);
+  }
+
+  async votePoll(
+    userId: string,
+    pollId: string,
+    optionId: string,
+  ): Promise<FeedPollItem | null> {
+    const option = await this.prisma.feedPollOption.findFirst({
+      where: { id: optionId, pollId },
+    });
+    if (!option) return null;
+
+    await this.prisma.feedPollVote.upsert({
+      where: { pollId_userId: { pollId, userId } },
+      update: { optionId },
+      create: { pollId, optionId, userId },
+    });
+
+    const poll = await this.prisma.feedPoll.findUnique({
+      where: { id: pollId },
+      include: {
+        user: true,
+        options: {
+          orderBy: { position: 'asc' },
+          include: { book: true, votes: { select: { userId: true } } },
+        },
+      },
+    });
+    return poll ? this.mapPoll(poll, userId) : null;
+  }
+
+  async deletePoll(userId: string, pollId: string): Promise<boolean> {
+    const poll = await this.prisma.feedPoll.findUnique({
+      where: { id: pollId },
+      select: { userId: true },
+    });
+    if (!poll || poll.userId !== userId) return false;
+    await this.prisma.feedPoll.delete({ where: { id: pollId } });
+    return true;
+  }
+
+  async listFocusRooms(): Promise<FocusRoomSummary[]> {
+    const now = new Date();
+    const active = await this.prisma.focusRoomSession.findMany({
+      where: { isActive: true, expiresAt: { gt: now } },
+      include: { user: true },
+      orderBy: { startedAt: 'desc' },
+    });
+
+    return DEFAULT_FOCUS_ROOMS.map((room) => ({
+      ...room,
+      participants: active
+        .filter((s) => s.roomName === room.roomName)
+        .map((s) => ({
+          userId: s.userId,
+          actor: this.toActor(s.user),
+          bookTitle: s.bookTitle,
+          targetMinutes: s.targetMinutes,
+          startedAt: s.startedAt.toISOString(),
+          expiresAt: s.expiresAt.toISOString(),
+        })),
+    }));
+  }
+
+  async joinFocusRoom(
+    userId: string,
+    input: { roomName: string; bookTitle: string; userBookId?: string; targetMinutes: number },
+  ): Promise<FocusRoomSummary[]> {
+    await this.prisma.focusRoomSession.updateMany({
+      where: { userId, isActive: true },
+      data: { isActive: false },
+    });
+    const expiresAt = new Date(Date.now() + input.targetMinutes * 60 * 1000);
+    await this.prisma.focusRoomSession.create({
+      data: {
+        userId,
+        roomName: input.roomName,
+        bookTitle: input.bookTitle,
+        userBookId: input.userBookId ?? null,
+        targetMinutes: input.targetMinutes,
+        expiresAt,
+        isActive: true,
+      },
+    });
+    return this.listFocusRooms();
+  }
+
+  async leaveFocusRoom(userId: string): Promise<void> {
+    await this.prisma.focusRoomSession.updateMany({
+      where: { userId, isActive: true },
+      data: { isActive: false },
     });
   }
 }

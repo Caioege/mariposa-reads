@@ -2,6 +2,15 @@ export type ReadingStatus = 'reading' | 'read' | 'want_to_read' | 'dnf';
 
 export type BookFormat = 'physical' | 'ebook' | 'audiobook';
 
+export type WorkType = 'book' | 'fanfic' | 'webnovel' | 'comic';
+
+export interface ReviewCriteria {
+  plot?: number;       // 1..5
+  characters?: number; // 1..5
+  writing?: number;    // 1..5
+  pace?: number;       // 1..5
+}
+
 export type CoverMotif =
   | 'sunburst'
   | 'waves'
@@ -31,6 +40,10 @@ export interface Book {
   spineTextColor: string;
   coverSecondary: string;
   coverMotif: CoverMotif;
+  workType?: WorkType;
+  seriesName?: string;
+  seriesOrder?: number;
+  sourceUrl?: string;
 }
 
 export interface ReadingNote {
@@ -61,6 +74,7 @@ export interface UserBook {
   finishedAt?: string;
   review?: string;
   reviewHasSpoiler?: boolean;
+  reviewCriteria?: ReviewCriteria;
   quote?: string;
   notes: ReadingNote[];
 }
@@ -96,6 +110,9 @@ export interface UserProfile {
   theme?: 'dark' | 'light';
   bookendTheme?: string;
   streakDays: number;
+  isFollowing?: boolean;
+  followersCount?: number;
+  booksCount?: number;
 }
 
 export interface AuthResponse {
@@ -241,6 +258,10 @@ export interface BookSearchResult {
   spineTextColor: string;
   coverSecondary: string;
   coverMotif: CoverMotif;
+  workType?: WorkType;
+  seriesName?: string;
+  seriesOrder?: number;
+  sourceUrl?: string;
 }
 
 export interface ApiHealth {
@@ -277,6 +298,11 @@ export interface AddBookPayload {
   format?: BookFormat;
   currentPage?: number;
   rating?: number | null;
+  workType?: WorkType;
+  seriesName?: string;
+  seriesOrder?: number;
+  sourceUrl?: string;
+  moods?: string[];
 }
 
 export interface UpdateUserBookPayload {
@@ -288,6 +314,11 @@ export interface UpdateUserBookPayload {
   favoriteRank?: number | null;
   review?: string | null;
   reviewHasSpoiler?: boolean;
+  reviewCriteria?: ReviewCriteria | null;
+  moods?: string[];
+  seriesName?: string | null;
+  seriesOrder?: number | null;
+  workType?: WorkType;
   spineColor?: string;
   spineAccent?: string;
   coverUrl?: string | null;
@@ -305,7 +336,14 @@ export interface LibraryResponse {
 
 export type FeedTargetType = 'REVIEW' | 'SESSION' | 'NOTE';
 
-export type FeedFilter = 'all' | 'reviews' | 'quotes' | 'progress' | 'history';
+export type FeedFilter =
+  | 'all'
+  | 'following'
+  | 'tbr'
+  | 'reviews'
+  | 'quotes'
+  | 'progress'
+  | 'history';
 
 export interface FeedActor {
   id: string;
@@ -335,6 +373,8 @@ export interface FeedItem {
   rating?: number | null;
   text?: string;
   hasSpoiler: boolean;
+  reviewCriteria?: ReviewCriteria;
+  moods?: string[];
   startPage?: number;
   endPage?: number;
   durationMinutes?: number;
@@ -359,6 +399,8 @@ export interface CommunityReview {
   rating: number | null;
   review: string;
   hasSpoiler: boolean;
+  reviewCriteria?: ReviewCriteria;
+  moods?: string[];
   finishedAt?: string;
   updatedAt: string;
   likesCount: number;
@@ -376,10 +418,60 @@ export interface BookDetailsResponse {
   reviews: CommunityReview[];
   myUserBook: UserBook | null;
   mySessions: ReadingSessionItem[];
+  seriesBooks?: {
+    id: string;
+    title: string;
+    author: string;
+    coverUrl?: string;
+    spineColor: string;
+    seriesOrder?: number;
+    myStatus?: ReadingStatus;
+  }[];
 }
 
 export interface TrendingBookItem extends BookSearchResult {
   averageRating: number | null;
   readersCount: number;
   reviewsCount: number;
+}
+
+export interface FeedPollOptionItem {
+  id: string;
+  label: string;
+  bookId?: string;
+  book?: {
+    id: string;
+    title: string;
+    author: string;
+    coverUrl?: string;
+    spineColor: string;
+  };
+  votesCount: number;
+  votedByMe: boolean;
+}
+
+export interface FeedPollItem {
+  id: string;
+  question: string;
+  author: FeedActor;
+  createdAt: string;
+  totalVotes: number;
+  myVoteOptionId?: string;
+  options: FeedPollOptionItem[];
+}
+
+export interface FocusRoomParticipant {
+  userId: string;
+  actor: FeedActor;
+  bookTitle: string;
+  targetMinutes: number;
+  startedAt: string;
+  expiresAt: string;
+}
+
+export interface FocusRoomSummary {
+  roomName: string;
+  description: string;
+  targetMinutes: number;
+  participants: FocusRoomParticipant[];
 }

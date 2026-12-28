@@ -18,7 +18,9 @@ import type {
   FeedCommentItem,
   FeedFilter,
   FeedItem,
+  FeedPollItem,
   FeedTargetType,
+  FocusRoomSummary,
   HardcoverStatus,
   ImportPreviewRow,
   ImportResultSummary,
@@ -1193,6 +1195,60 @@ export class MemoryLibraryRepository implements LibraryRepository {
   }
 
   async updateBookCover(): Promise<void> {
+    // noop em memória
+  }
+
+  async toggleFollow(): Promise<{ following: boolean; followersCount: number }> {
+    return { following: true, followersCount: 1 };
+  }
+
+  async listPolls(): Promise<FeedPollItem[]> {
+    return [];
+  }
+
+  async createPoll(
+    userId: string,
+    question: string,
+    options: { label: string; bookId?: string }[],
+  ): Promise<FeedPollItem> {
+    const user = this.resolveUser(userId);
+    return {
+      id: `poll-${Date.now()}`,
+      question,
+      author: this.toActor(user),
+      createdAt: new Date().toISOString(),
+      totalVotes: 0,
+      options: options.map((o, i) => ({
+        id: `opt-${i}`,
+        label: o.label,
+        bookId: o.bookId,
+        votesCount: 0,
+        votedByMe: false,
+      })),
+    };
+  }
+
+  async votePoll(): Promise<FeedPollItem | null> {
+    return null;
+  }
+
+  async deletePoll(): Promise<boolean> {
+    return true;
+  }
+
+  async listFocusRooms(): Promise<FocusRoomSummary[]> {
+    return [
+      { roomName: 'Corujão Literário', description: 'Para quem lê madrugada adentro', targetMinutes: 25, participants: [] },
+      { roomName: 'Sprint 25 min', description: 'Foco rápido sem celular', targetMinutes: 25, participants: [] },
+      { roomName: 'Clube de Fantasia', description: 'Dragões, magia e mundos densos', targetMinutes: 45, participants: [] },
+    ];
+  }
+
+  async joinFocusRoom(): Promise<FocusRoomSummary[]> {
+    return this.listFocusRooms();
+  }
+
+  async leaveFocusRoom(): Promise<void> {
     // noop em memória
   }
 }

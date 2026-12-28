@@ -31,6 +31,18 @@ const addBookSchema = z.object({
   format: formatSchema.optional(),
   currentPage: z.number().int().min(0).optional(),
   rating: z.number().min(0.5).max(5).nullable().optional(),
+  workType: z.enum(['book', 'fanfic', 'webnovel', 'comic']).optional(),
+  seriesName: z.string().max(180).optional(),
+  seriesOrder: z.number().min(0).max(999).optional(),
+  sourceUrl: z.string().max(500).optional(),
+  moods: z.array(z.string().max(40)).max(8).optional(),
+});
+
+const reviewCriteriaSchema = z.object({
+  plot: z.number().min(0.5).max(5).optional(),
+  characters: z.number().min(0.5).max(5).optional(),
+  writing: z.number().min(0.5).max(5).optional(),
+  pace: z.number().min(0.5).max(5).optional(),
 });
 
 const updateBookSchema = z.object({
@@ -42,6 +54,11 @@ const updateBookSchema = z.object({
   favoriteRank: z.number().int().min(1).max(4).nullable().optional(),
   review: z.string().max(4000).nullable().optional(),
   reviewHasSpoiler: z.boolean().optional(),
+  reviewCriteria: reviewCriteriaSchema.nullable().optional(),
+  moods: z.array(z.string().max(40)).max(8).optional(),
+  seriesName: z.string().max(180).nullable().optional(),
+  seriesOrder: z.number().min(0).max(999).nullable().optional(),
+  workType: z.enum(['book', 'fanfic', 'webnovel', 'comic']).optional(),
   spineColor: z.string().max(16).optional(),
   spineAccent: z.string().max(16).optional(),
   coverUrl: z.string().max(1000).nullable().optional(),

@@ -1532,3 +1532,170 @@ input[type='range'].mariposa-range::-webkit-slider-thumb {
 .book-spine {
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
 }
+
+/* Enquetes literárias no Feed */
+.poll-card {
+  background:
+    radial-gradient(circle at 92% 0%, var(--accent-iris-soft), transparent 55%),
+    var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--card-shadow);
+}
+
+.poll-option-btn {
+  position: relative;
+  width: 100%;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  padding: 9px 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  color: var(--text-primary);
+  transition: border-color 0.16s ease, transform 0.14s ease;
+}
+
+.poll-option-btn:hover {
+  border-color: var(--accent-amber);
+}
+
+.poll-option-btn.voted {
+  border-color: var(--accent-amber);
+}
+
+.poll-option-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent-amber-soft);
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+/* Critérios opcionais de avaliação */
+.criteria-editor-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.criteria-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.criteria-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.criteria-dot {
+  width: 26px;
+  height: 24px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  transition: all 0.14s ease;
+}
+
+.criteria-dot.active {
+  background: var(--accent-amber);
+  color: var(--accent-amber-contrast);
+  border-color: transparent;
+}
+
+.criteria-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+/* Faixa de volumes da mesma série */
+.series-mini-card {
+  flex: 0 0 auto;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.series-mini-card.current {
+  border-color: var(--accent-amber);
+  opacity: 0.92;
+}
+
+.series-order-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(15, 13, 20, 0.78);
+  color: #ffca6b;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+/* Stepper do assistente de migração do Skoob */
+.wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.wizard-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 6px;
+  border-radius: 11px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.wizard-step.active {
+  border-color: var(--accent-amber);
+  color: var(--text-primary);
+  background: var(--accent-amber-soft);
+}
+
+.wizard-step-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-amber);
+  color: var(--accent-amber-contrast);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 700;
+}

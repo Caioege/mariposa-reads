@@ -22,6 +22,7 @@ interface MoreTabProps {
   onLibraryReplaced: (lib: LibraryResponse) => void;
   onOpenEditProfile: () => void;
   onOpenStats: () => void;
+  onOpenSkoobWizard: () => void;
   onUpdateShelfTheme: (shelfTheme: UserProfile['shelfTheme']) => Promise<void>;
   onUpdateBookendTheme: (bookendTheme: string) => Promise<void>;
   onLogout: () => void;
@@ -42,6 +43,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   onLibraryReplaced,
   onOpenEditProfile,
   onOpenStats,
+  onOpenSkoobWizard,
   onUpdateShelfTheme,
   onUpdateBookendTheme,
   onLogout,
@@ -74,6 +76,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         <ImportHubTab
           userId={user.id}
           onLibraryReplaced={onLibraryReplaced}
+          onOpenSkoobWizard={onOpenSkoobWizard}
           onToast={onToast}
         />
       ) : (

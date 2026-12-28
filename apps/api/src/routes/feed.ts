@@ -20,7 +20,15 @@ const commentSchema = z.object({
   hasSpoiler: z.boolean().optional(),
 });
 
-const VALID_FILTERS: FeedFilter[] = ['all', 'reviews', 'quotes', 'progress', 'history'];
+const VALID_FILTERS: FeedFilter[] = [
+  'all',
+  'following',
+  'tbr',
+  'reviews',
+  'quotes',
+  'progress',
+  'history',
+];
 
 export function registerFeedRoutes(app: FastifyInstance, repo: LibraryRepository) {
   app.get<{ Querystring: { filter?: string } }>('/api/feed', async (request, reply) => {
