@@ -129,6 +129,65 @@ export const App: React.FC = () => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [activeTab]);
 
+  // Evita que a BottomNav suba/quebre sobre o teclado virtual no iOS Safari
+  // e reseta qualquer deslocamento externo ao fechar o teclado.
+  useEffect(() => {
+    const isTextControl = (el: Element | null): boolean => {
+      if (!el) return false;
+      const tag = el.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (tag === 'INPUT') {
+        const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
+        return !['checkbox', 'radio', 'range', 'button', 'submit', 'color', 'file'].includes(type);
+      }
+      return (el as HTMLElement).isContentEditable;
+    };
+
+    const vv = window.visualViewport;
+    let blurTimer: number | undefined;
+
+    const syncKeyboardState = () => {
+      const focused = isTextControl(document.activeElement);
+      const shrunk = vv ? vv.height < window.innerHeight - 130 : false;
+      if (focused && shrunk) {
+        document.documentElement.dataset.keyboard = 'open';
+      } else if (!focused) {
+        delete document.documentElement.dataset.keyboard;
+      }
+    };
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (blurTimer) window.clearTimeout(blurTimer);
+      if (isTextControl(e.target as Element | null)) {
+        window.setTimeout(syncKeyboardState, 120);
+      }
+    };
+
+    const onFocusOut = () => {
+      if (blurTimer) window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(() => {
+        if (!isTextControl(document.activeElement)) {
+          delete document.documentElement.dataset.keyboard;
+          if (window.scrollY !== 0 || window.scrollX !== 0) {
+            window.scrollTo(0, 0);
+          }
+        }
+      }, 80);
+    };
+
+    vv?.addEventListener('resize', syncKeyboardState);
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+
+    return () => {
+      if (blurTimer) window.clearTimeout(blurTimer);
+      vv?.removeEventListener('resize', syncKeyboardState);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+      delete document.documentElement.dataset.keyboard;
+    };
+  }, []);
+
   const applyLibrary = useCallback(
     (lib: LibraryResponse) => {
       setCurrentUser(lib.user);

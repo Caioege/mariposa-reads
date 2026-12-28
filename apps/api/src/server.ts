@@ -84,7 +84,7 @@ async function registerStaticWeb(app: FastifyInstance) {
         reply.header('Content-Type', mime);
         reply.header(
           'Cache-Control',
-          isImmutableAsset ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+          isImmutableAsset ? 'public, max-age=31536000, immutable' : 'no-cache, must-revalidate',
         );
         const body = await fs.readFile(candidate);
         return reply.send(body);
@@ -93,7 +93,9 @@ async function registerStaticWeb(app: FastifyInstance) {
 
     const html = await fs.readFile(indexHtmlPath, 'utf8');
     reply.header('Content-Type', 'text/html; charset=utf-8');
-    reply.header('Cache-Control', 'no-cache');
+    reply.header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    reply.header('Pragma', 'no-cache');
+    reply.header('Expires', '0');
     return reply.send(html);
   });
 
