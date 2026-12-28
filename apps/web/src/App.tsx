@@ -116,12 +116,18 @@ export const App: React.FC = () => {
   const [cardStudioOpen, setCardStudioOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const applyLibrary = useCallback((lib: LibraryResponse) => {
-    setCurrentUser(lib.user);
-    setBooks(lib.books);
-    setShelves(lib.shelves ?? []);
-    setBuddyReads(lib.buddyReads ?? []);
-  }, []);
+  const applyLibrary = useCallback(
+    (lib: LibraryResponse) => {
+      setCurrentUser(lib.user);
+      setBooks(lib.books);
+      setShelves(lib.shelves ?? []);
+      setBuddyReads(lib.buddyReads ?? []);
+      if (!initialParams.theme && (lib.user.theme === 'dark' || lib.user.theme === 'light')) {
+        setTheme(lib.user.theme);
+      }
+    },
+    [initialParams.theme],
+  );
 
   const refreshLibrary = useCallback(async () => {
     try {
@@ -184,7 +190,21 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const toggleTheme = () => {
+    const next: 'dark' | 'light' = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    if (authStatus === 'authenticated' && currentUser) {
+      setCurrentUser((prev) => (prev ? { ...prev, theme: next } : prev));
+      updateUserProfile(currentUser.id, { theme: next })
+        .then((updated) => {
+          setCurrentUser(updated);
+          setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+        })
+        .catch(() => {
+          // Já salvo localmente no navegador; tenta sincronizar na próxima alteração
+        });
+    }
+  };
 
   const handleLogout = () => {
     setStoredToken(null);

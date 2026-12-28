@@ -62,6 +62,7 @@ model User {
   avatarUrl    String?
   yearlyGoal   Int      @default(24)
   shelfTheme   String   @default("walnut")
+  theme        String   @default("dark")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

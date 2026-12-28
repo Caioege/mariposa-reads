@@ -16,6 +16,7 @@ const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6).max(128),
   yearlyGoal: z.number().int().min(1).max(500).optional(),
+  theme: z.enum(['dark', 'light']).optional(),
 });
 
 const googleOAuthSchema = z.object({

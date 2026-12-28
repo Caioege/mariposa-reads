@@ -92,6 +92,7 @@ export interface UserProfile {
   accentColor: string;
   yearlyGoal: number;
   shelfTheme: string;
+  theme?: 'dark' | 'light';
   streakDays: number;
 }
 

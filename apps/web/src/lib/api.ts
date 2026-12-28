@@ -124,6 +124,7 @@ export async function register(payload: {
   email: string;
   password: string;
   yearlyGoal?: number;
+  theme?: 'dark' | 'light';
 }): Promise<AuthResponse> {
   const res = await requestJson<AuthResponse>('/api/auth/register', {
     method: 'POST',
@@ -171,7 +172,7 @@ export async function listUsers(): Promise<UserProfile[]> {
 
 export async function updateUserProfile(
   id: string,
-  payload: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme'>>,
+  payload: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme'>>,
 ): Promise<UserProfile> {
   return requestJson<UserProfile>(`/api/users/${encodeURIComponent(id)}`, {
     method: 'PATCH',

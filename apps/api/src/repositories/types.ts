@@ -29,6 +29,7 @@ export interface CreateUserInput {
   password?: string;
   bio?: string;
   yearlyGoal?: number;
+  theme?: 'dark' | 'light';
 }
 
 export interface AddNoteInput {
@@ -65,7 +66,7 @@ export interface LibraryRepository {
   createUser(input: CreateUserInput): Promise<UserProfile>;
   updateUser(
     id: string,
-    input: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme'>>,
+    input: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme'>>,
   ): Promise<UserProfile | null>;
   getLibrary(userId?: string): Promise<LibraryResponse>;
   searchLocalBooks(query: string): Promise<BookSearchResult[]>;

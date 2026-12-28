@@ -120,6 +120,7 @@ function mapPrismaUser(user: {
   bio: string | null;
   yearlyGoal: number;
   shelfTheme: string;
+  theme?: string;
 }): UserProfile {
   return {
     id: user.id,
@@ -131,6 +132,7 @@ function mapPrismaUser(user: {
     accentColor: user.handle.includes('ana') ? '#9B7EDE' : '#F2A93B',
     yearlyGoal: user.yearlyGoal,
     shelfTheme: user.shelfTheme,
+    theme: user.theme === 'light' ? 'light' : 'dark',
     streakDays: 19,
   };
 }
@@ -315,6 +317,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
         passwordHash: hashPassword(input.password),
         bio: input.bio ?? 'Novo leitor no Mariposa.',
         yearlyGoal: input.yearlyGoal ?? 24,
+        theme: input.theme === 'light' ? 'light' : 'dark',
       },
     });
     return mapPrismaUser(created);
@@ -413,7 +416,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
 
   async updateUser(
     id: string,
-    input: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme'>>,
+    input: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme'>>,
   ): Promise<UserProfile | null> {
     const existing = await this.prisma.user.findUnique({ where: { id } });
     if (!existing) return null;
@@ -424,6 +427,7 @@ export class PrismaLibraryRepository implements LibraryRepository {
         bio: input.bio,
         yearlyGoal: input.yearlyGoal,
         shelfTheme: input.shelfTheme,
+        theme: input.theme,
       },
     });
     return mapPrismaUser(updated);

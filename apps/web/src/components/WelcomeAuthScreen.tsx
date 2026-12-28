@@ -161,6 +161,7 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
         email: email.trim().toLowerCase(),
         password,
         yearlyGoal: parsedGoal,
+        theme,
       });
       await onAuthenticated(res.user);
     } catch (err) {

@@ -329,7 +329,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
   async updateUser(
     id: string,
-    input: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme'>>,
+    input: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme' | 'theme'>>,
   ): Promise<UserProfile | null> {
     const idx = this.users.findIndex((u) => u.id === id);
     if (idx === -1) return null;

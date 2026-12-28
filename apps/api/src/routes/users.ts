@@ -8,6 +8,7 @@ const updateUserSchema = z.object({
   bio: z.string().max(280).optional(),
   yearlyGoal: z.number().int().min(1).max(500).optional(),
   shelfTheme: z.enum(['walnut', 'oak', 'espresso']).optional(),
+  theme: z.enum(['dark', 'light']).optional(),
 });
 
 export function registerUserRoutes(app: FastifyInstance, repo: LibraryRepository) {
