@@ -513,4 +513,26 @@ export const INITIAL_BUDDY_READ: BuddyRead = {
   lockedNotesCount: 2,
   nextUnlockPage: 190,
   recentReaction: 'Ana deixou 2 notas esperando você chegar na pág. 190',
+  notes: [
+    {
+      id: 'br-note-1',
+      authorId: 'u-ana',
+      authorName: 'Ana',
+      page: 190,
+      unlocked: false,
+      content:
+        'A cena da noite da colheita me deixou completamente arrepiada — olha a força da voz da Belonísia aqui.',
+      createdAt: '2026-12-26',
+    },
+    {
+      id: 'br-note-2',
+      authorId: 'u-ana',
+      authorName: 'Ana',
+      page: 194,
+      unlocked: false,
+      content:
+        'Não acredito no que acontece com o pai delas logo depois... me manda mensagem quando chegar aqui!',
+      createdAt: '2026-12-27',
+    },
+  ],
 };

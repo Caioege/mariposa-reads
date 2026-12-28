@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Share2, X, Sparkles } from 'lucide-react';
 import type { ShareCardFormat, ShareCardTheme, UserBook } from '@mariposa/shared';
-import { USER_PROFILE } from '@mariposa/shared';
+import { getCoverProxyUrl } from '../lib/api';
 
 interface ShareCardStudioProps {
   books: UserBook[];
+  handle: string;
   initialBookId?: string;
   onClose: () => void;
   onToast: (msg: string) => void;
@@ -84,26 +85,22 @@ function drawMothMark(ctx: CanvasRenderingContext2D, cx: number, cy: number, sca
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
 
-  // Asas inferiores
   ctx.fillStyle = '#9B7EDE';
   ctx.beginPath();
   ctx.ellipse(-10, 12, 8, 12, 0.35, 0, Math.PI * 2);
   ctx.ellipse(10, 12, 8, 12, -0.35, 0, Math.PI * 2);
   ctx.fill();
 
-  // Asas superiores
   ctx.fillStyle = accent;
   ctx.beginPath();
   ctx.ellipse(-19, -2, 18, 11, -0.3, 0, Math.PI * 2);
   ctx.ellipse(19, -2, 18, 11, 0.3, 0, Math.PI * 2);
   ctx.fill();
 
-  // Corpo
   ctx.fillStyle = body;
   drawRoundedRect(ctx, -3, -12, 6, 30, 3);
   ctx.fill();
 
-  // Luz
   ctx.fillStyle = '#FFCA6B';
   ctx.beginPath();
   ctx.arc(0, -24, 5, 0, Math.PI * 2);
@@ -112,8 +109,29 @@ function drawMothMark(ctx: CanvasRenderingContext2D, cx: number, cy: number, sca
   ctx.restore();
 }
 
+async function loadCoverImage(coverUrl?: string): Promise<HTMLImageElement | null> {
+  const proxied = getCoverProxyUrl(coverUrl);
+  if (!proxied) return null;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timeout = window.setTimeout(() => resolve(null), 3500);
+    img.onload = () => {
+      window.clearTimeout(timeout);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timeout);
+      resolve(null);
+    };
+    img.src = proxied;
+  });
+}
+
 export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
   books,
+  handle,
   initialBookId,
   onClose,
   onToast,
@@ -131,9 +149,10 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
     let active = true;
     const render = async () => {
       if (!canvasRef.current || !userBook) return;
-      if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
-      }
+      const [_, coverImg] = await Promise.all([
+        document.fonts?.ready ?? Promise.resolve(),
+        loadCoverImage(userBook.book.coverUrl),
+      ]);
       if (!active) return;
 
       const canvas = canvasRef.current;
@@ -146,7 +165,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
       const book = userBook.book;
       const isHorizontal = format === 'x';
 
-      // Palette per card theme
       const palette =
         cardTheme === 'paper'
           ? {
@@ -178,94 +196,116 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
                 glow: 'rgba(242,169,59,0.24)',
               };
 
-      // Background gradient
       const bgGrad = ctx.createLinearGradient(0, 0, w, h);
       bgGrad.addColorStop(0, palette.bg1);
       bgGrad.addColorStop(1, palette.bg2);
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // Ambient lamp glow
       const halo = ctx.createRadialGradient(w * 0.5, h * 0.2, 40, w * 0.5, h * 0.2, w * 0.72);
       halo.addColorStop(0, palette.glow);
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle frame
       ctx.strokeStyle = cardTheme === 'paper' ? 'rgba(30,26,38,0.12)' : 'rgba(245,239,230,0.12)';
       ctx.lineWidth = 3;
       drawRoundedRect(ctx, 42, 42, w - 84, h - 84, 34);
       ctx.stroke();
 
-      // Cover drawing helper
       const drawBookCover = (cx: number, cy: number, cw: number, ch: number) => {
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,0.42)';
         ctx.shadowBlur = 46;
         ctx.shadowOffsetY = 22;
-
-        const cGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-        cGrad.addColorStop(0, book.spineColor);
-        cGrad.addColorStop(1, book.coverSecondary);
-        ctx.fillStyle = cGrad;
+        ctx.fillStyle = book.coverSecondary;
         drawRoundedRect(ctx, cx, cy, cw, ch, 22);
         ctx.fill();
         ctx.restore();
 
-        // Decorative motif ring
-        ctx.save();
-        drawRoundedRect(ctx, cx, cy, cw, ch, 22);
-        ctx.clip();
-        ctx.fillStyle = book.spineAccent;
-        ctx.globalAlpha = 0.22;
-        ctx.beginPath();
-        ctx.arc(cx + cw * 0.5, cy + ch * 0.68, cw * 0.29, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 0.16;
-        ctx.fillRect(cx, cy, 14, ch);
-        ctx.restore();
+        if (coverImg && coverImg.naturalWidth > 0) {
+          ctx.save();
+          drawRoundedRect(ctx, cx, cy, cw, ch, 22);
+          ctx.clip();
 
-        // Cover border
-        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+          // object-fit: cover
+          const imgRatio = coverImg.naturalWidth / coverImg.naturalHeight;
+          const boxRatio = cw / ch;
+          let sx = 0;
+          let sy = 0;
+          let sw = coverImg.naturalWidth;
+          let sh = coverImg.naturalHeight;
+          if (imgRatio > boxRatio) {
+            sw = coverImg.naturalHeight * boxRatio;
+            sx = (coverImg.naturalWidth - sw) / 2;
+          } else {
+            sh = coverImg.naturalWidth / boxRatio;
+            sy = (coverImg.naturalHeight - sh) / 2;
+          }
+          ctx.drawImage(coverImg, sx, sy, sw, sh, cx, cy, cw, ch);
+
+          // subtle spine light edge
+          const sheen = ctx.createLinearGradient(cx, cy, cx + 18, cy);
+          sheen.addColorStop(0, 'rgba(255,255,255,0.24)');
+          sheen.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = sheen;
+          ctx.fillRect(cx, cy, 18, ch);
+          ctx.restore();
+        } else {
+          ctx.save();
+          const cGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
+          cGrad.addColorStop(0, book.spineColor);
+          cGrad.addColorStop(1, book.coverSecondary);
+          ctx.fillStyle = cGrad;
+          drawRoundedRect(ctx, cx, cy, cw, ch, 22);
+          ctx.fill();
+
+          drawRoundedRect(ctx, cx, cy, cw, ch, 22);
+          ctx.clip();
+          ctx.fillStyle = book.spineAccent;
+          ctx.globalAlpha = 0.22;
+          ctx.beginPath();
+          ctx.arc(cx + cw * 0.5, cy + ch * 0.68, cw * 0.29, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.16;
+          ctx.fillRect(cx, cy, 14, ch);
+          ctx.restore();
+
+          ctx.fillStyle = book.spineTextColor;
+          ctx.textAlign = 'left';
+          const cTitleSize = Math.round(cw * 0.115);
+          ctx.font = `600 ${cTitleSize}px 'Fraunces', Georgia, serif`;
+          const cLines = wrapText(ctx, book.title, cw - 68, 4);
+          cLines.forEach((ln, i) => {
+            ctx.fillText(ln, cx + 38, cy + 72 + i * (cTitleSize * 1.12));
+          });
+
+          ctx.font = `600 ${Math.round(cw * 0.056)}px 'Plus Jakarta Sans', sans-serif`;
+          ctx.globalAlpha = 0.88;
+          ctx.fillText(book.author.toUpperCase(), cx + 38, cy + ch - 40);
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)';
         ctx.lineWidth = 2;
         drawRoundedRect(ctx, cx, cy, cw, ch, 22);
         ctx.stroke();
-
-        // Cover Title
-        ctx.fillStyle = book.spineTextColor;
-        ctx.textAlign = 'left';
-        const cTitleSize = Math.round(cw * 0.115);
-        ctx.font = `600 ${cTitleSize}px 'Fraunces', Georgia, serif`;
-        const cLines = wrapText(ctx, book.title, cw - 68, 4);
-        cLines.forEach((ln, i) => {
-          ctx.fillText(ln, cx + 38, cy + 72 + i * (cTitleSize * 1.12));
-        });
-
-        // Cover Author
-        ctx.font = `600 ${Math.round(cw * 0.056)}px 'Plus Jakarta Sans', sans-serif`;
-        ctx.globalAlpha = 0.88;
-        ctx.fillText(book.author.toUpperCase(), cx + 38, cy + ch - 40);
-        ctx.globalAlpha = 1;
       };
 
       const quoteText = userBook.quote ?? userBook.review ?? '';
 
       if (isHorizontal) {
-        // 16:9 X / Twitter layout
         drawBookCover(88, 96, 320, 480);
 
         const tx = 458;
         const maxW = w - tx - 92;
 
-        // Kicker
         ctx.fillStyle = palette.accent;
         ctx.font = `700 22px 'Plus Jakarta Sans', sans-serif`;
         ctx.textAlign = 'left';
         const statusLabel = userBook.status === 'reading' ? 'LENDO AGORA' : 'ACABEI DE LER';
         ctx.fillText(statusLabel, tx, 148);
 
-        // Title
         ctx.fillStyle = palette.ink;
         ctx.font = `600 58px 'Fraunces', Georgia, serif`;
         const titleLines = wrapText(ctx, book.title, maxW, 2);
@@ -276,7 +316,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
         ctx.font = `500 28px 'Plus Jakarta Sans', sans-serif`;
         ctx.fillText(`${book.author} • ${book.pages} pág.`, tx, afterTitleY + 4);
 
-        // Rating stars
         let cursorY = afterTitleY + 62;
         if (showRating && userBook.rating) {
           for (let s = 1; s <= 5; s += 1) {
@@ -310,7 +349,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           qLines.forEach((ln, idx) => ctx.fillText(ln, tx, cursorY + idx * 38));
         }
 
-        // Footer brand
         drawMothMark(ctx, tx + 26, h - 102, 0.65, palette.accent, palette.ink);
         ctx.fillStyle = palette.ink;
         ctx.font = `600 30px 'Fraunces', Georgia, serif`;
@@ -318,15 +356,13 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
         ctx.fillStyle = palette.muted;
         ctx.font = `500 22px 'Plus Jakarta Sans', sans-serif`;
         ctx.textAlign = 'right';
-        ctx.fillText(USER_PROFILE.handle, w - 88, h - 92);
+        ctx.fillText(handle, w - 88, h - 92);
       } else {
-        // Vertical layouts (Story 9:16 & Feed 4:5)
         const isStory = format === 'story';
         const coverW = isStory ? 480 : 390;
         const coverH = Math.round(coverW * 1.5);
         const coverY = isStory ? 260 : 175;
 
-        // Top label
         ctx.textAlign = 'center';
         ctx.fillStyle = palette.accent;
         ctx.font = `700 ${isStory ? 26 : 22}px 'Plus Jakarta Sans', sans-serif`;
@@ -349,7 +385,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
         ctx.fillText(book.author, w / 2, y);
         y += isStory ? 84 : 58;
 
-        // Stars centered
         if (showRating && userBook.rating) {
           const gap = isStory ? 68 : 58;
           const totalW = gap * 4;
@@ -375,7 +410,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           y += isStory ? 92 : 64;
         }
 
-        // Quote box
         if (showQuote && quoteText) {
           ctx.fillStyle = palette.card;
           const boxW = w - 160;
@@ -393,7 +427,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           qLines.forEach((ln, idx) => ctx.fillText(ln, w / 2, y + 32 + idx * lineH));
         }
 
-        // Footer brand
         const footerY = h - (isStory ? 132 : 98);
         drawMothMark(ctx, w / 2 - 110, footerY - 8, 0.78, palette.accent, palette.ink);
         ctx.textAlign = 'left';
@@ -404,7 +437,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
         ctx.textAlign = 'center';
         ctx.fillStyle = palette.muted;
         ctx.font = `500 24px 'Plus Jakarta Sans', sans-serif`;
-        ctx.fillText(USER_PROFILE.handle, w / 2, footerY + 48);
+        ctx.fillText(handle, w / 2, footerY + 48);
       }
     };
 
@@ -412,7 +445,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
     return () => {
       active = false;
     };
-  }, [userBook, format, cardTheme, showQuote, showRating]);
+  }, [userBook, handle, format, cardTheme, showQuote, showRating]);
 
   const handleDownload = () => {
     if (!canvasRef.current || !userBook) return;
@@ -443,7 +476,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           });
           return;
         } catch {
-          // usuário cancelou ou não suportado
+          // cancelado
         }
       }
       handleDownload();
@@ -462,7 +495,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
               Estúdio de Cards
             </h2>
             <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
-              Exporte em PNG pronto para Stories, Feed ou X
+              Exporta capa real via proxy sem erro de CORS
             </p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar">
@@ -470,7 +503,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           </button>
         </div>
 
-        {/* Book selector */}
         <select
           value={selectedId}
           onChange={(e) => setSelectedId(e.target.value)}
@@ -492,7 +524,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           ))}
         </select>
 
-        {/* Format tabs */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 12 }}>
           {(Object.keys(FORMAT_DIMENSIONS) as ShareCardFormat[]).map((key) => {
             const active = format === key;
@@ -517,7 +548,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           })}
         </div>
 
-        {/* Preview canvas */}
         <div
           style={{
             display: 'flex',
@@ -542,7 +572,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           />
         </div>
 
-        {/* Theme & toggles */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
           {(
             [
@@ -590,7 +619,6 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({
           </button>
         </div>
 
-        {/* Actions */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button type="button" className="btn-secondary" onClick={handleShare}>
             <Share2 size={15} />

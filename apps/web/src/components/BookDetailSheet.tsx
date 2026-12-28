@@ -7,15 +7,28 @@ import {
   Quote,
   Sparkles,
   Check,
+  Palette,
+  Trash2,
+  Lock,
 } from 'lucide-react';
-import type { ReadingStatus, UserBook } from '@mariposa/shared';
+import type {
+  BookFormat,
+  ReadingStatus,
+  UpdateUserBookPayload,
+  UserBook,
+} from '@mariposa/shared';
 import { BookCover } from './BookCover';
 import { StarRating } from './StarRating';
 
 interface BookDetailSheetProps {
   item: UserBook;
   onClose: () => void;
-  onUpdate: (updated: UserBook) => void;
+  onPatch: (userBookId: string, patch: UpdateUserBookPayload) => Promise<void>;
+  onAddNote: (
+    userBookId: string,
+    payload: { content: string; page?: number; isQuote?: boolean; spoilerPage?: number },
+  ) => Promise<void>;
+  onDelete: (userBookId: string) => Promise<void>;
   onCreateCard: (item: UserBook) => void;
 }
 
@@ -26,54 +39,83 @@ const STATUS_OPTIONS: { value: ReadingStatus; label: string }[] = [
   { value: 'dnf', label: 'Larguei' },
 ];
 
+const FORMAT_OPTIONS: { value: BookFormat; label: string }[] = [
+  { value: 'physical', label: 'Físico' },
+  { value: 'ebook', label: 'E-book' },
+  { value: 'audiobook', label: 'Audio' },
+];
+
+const SPINE_SWATCHES = [
+  '#8B3A2B',
+  '#B56E2C',
+  '#1E2D3D',
+  '#2B5B4B',
+  '#4A315A',
+  '#C46C7B',
+  '#2E6378',
+  '#3A2E47',
+  '#5B6250',
+  '#9E322D',
+];
+
 export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
   item,
   onClose,
-  onUpdate,
+  onPatch,
+  onAddNote,
+  onDelete,
   onCreateCard,
 }) => {
   const [noteInput, setNoteInput] = useState('');
-  const pct = Math.min(100, Math.round((item.currentPage / item.book.pages) * 100));
+  const [sealSpoiler, setSealSpoiler] = useState(false);
+  const [showCustomize, setShowCustomize] = useState(false);
+  const [coverDraft, setCoverDraft] = useState(item.book.coverUrl ?? '');
+  const [sliderPage, setSliderPage] = useState(item.currentPage);
 
-  const setStatus = (status: ReadingStatus) => {
-    const nextPage = status === 'read' ? item.book.pages : item.currentPage;
-    onUpdate({
-      ...item,
+  const pct = Math.min(100, Math.round((sliderPage / item.book.pages) * 100));
+
+  const setStatus = async (status: ReadingStatus) => {
+    const nextPage = status === 'read' ? item.book.pages : sliderPage;
+    setSliderPage(nextPage);
+    await onPatch(item.id, {
       status,
       currentPage: nextPage,
-      readCount: status === 'read' && item.readCount === 0 ? 1 : item.readCount,
       finishedAt:
         status === 'read' && !item.finishedAt
           ? new Date().toISOString().slice(0, 10)
-          : item.finishedAt,
+          : undefined,
     });
   };
 
-  const bumpPage = (delta: number) => {
-    const nextPage = Math.max(0, Math.min(item.book.pages, item.currentPage + delta));
-    const nextStatus =
+  const bumpPage = async (delta: number) => {
+    const nextPage = Math.max(0, Math.min(item.book.pages, sliderPage + delta));
+    setSliderPage(nextPage);
+    const nextStatus: ReadingStatus =
       nextPage >= item.book.pages ? 'read' : nextPage > 0 ? 'reading' : item.status;
-    onUpdate({ ...item, currentPage: nextPage, status: nextStatus });
+    await onPatch(item.id, { currentPage: nextPage, status: nextStatus });
   };
 
-  const addNote = () => {
+  const submitNote = async () => {
     const text = noteInput.trim();
     if (!text) return;
-    onUpdate({
-      ...item,
-      quote: item.quote ?? text,
-      notes: [
-        {
-          id: `note-${Date.now()}`,
-          text,
-          page: item.currentPage > 0 ? item.currentPage : undefined,
-          isQuote: true,
-          createdAt: new Date().toISOString().slice(0, 10),
-        },
-        ...item.notes,
-      ],
+    await onAddNote(item.id, {
+      content: text,
+      page: sliderPage > 0 ? sliderPage : undefined,
+      isQuote: !sealSpoiler,
+      spoilerPage: sealSpoiler && sliderPage > 0 ? sliderPage : undefined,
     });
     setNoteInput('');
+    setSealSpoiler(false);
+  };
+
+  const handleSaveCover = async () => {
+    await onPatch(item.id, { coverUrl: coverDraft.trim() || null });
+    setShowCustomize(false);
+  };
+
+  const handleDelete = async () => {
+    await onDelete(item.id);
+    onClose();
   };
 
   return (
@@ -112,7 +154,7 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
               <span className="tag-badge">{item.book.publisher}</span>
               <span className="tag-badge">{item.book.year}</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn-secondary"
@@ -123,12 +165,9 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
                   borderColor: item.isFavorite ? 'var(--accent-terracotta)' : undefined,
                   color: item.isFavorite ? 'var(--accent-terracotta)' : undefined,
                 }}
-                onClick={() => onUpdate({ ...item, isFavorite: !item.isFavorite })}
+                onClick={() => onPatch(item.id, { isFavorite: !item.isFavorite })}
               >
-                <Heart
-                  size={14}
-                  fill={item.isFavorite ? 'currentColor' : 'none'}
-                />
+                <Heart size={14} fill={item.isFavorite ? 'currentColor' : 'none'} />
                 {item.isFavorite ? 'Favorito' : 'Favoritar'}
               </button>
               <button
@@ -138,14 +177,88 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
                 onClick={() => onCreateCard(item)}
               >
                 <Share2 size={14} />
-                Criar Card
+                Card
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ width: 32, height: 32 }}
+                onClick={() => setShowCustomize((v) => !v)}
+                title="Personalizar lombada e capa"
+                aria-label="Personalizar lombada e capa"
+              >
+                <Palette size={15} />
               </button>
             </div>
           </div>
         </div>
 
-        {/* Status selector */}
-        <div style={{ marginTop: 18 }}>
+        {/* Customize spine & cover drawer */}
+        {showCustomize && (
+          <div
+            style={{
+              marginTop: 14,
+              padding: 12,
+              borderRadius: 14,
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--border-strong)',
+            }}
+          >
+            <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 8 }}>
+              Cor da lombada 3D
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+              {SPINE_SWATCHES.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => onPatch(item.id, { spineColor: hex })}
+                  aria-label={`Usar cor ${hex}`}
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: '50%',
+                    background: hex,
+                    border:
+                      item.book.spineColor.toLowerCase() === hex.toLowerCase()
+                        ? '2px solid var(--accent-amber)'
+                        : '1px solid rgba(255,255,255,0.2)',
+                  }}
+                />
+              ))}
+            </div>
+            <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>
+              URL da capa real (opcional)
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                type="text"
+                value={coverDraft}
+                onChange={(e) => setCoverDraft(e.target.value)}
+                placeholder="https://books.google.com/..."
+                style={{
+                  flex: 1,
+                  padding: '7px 10px',
+                  borderRadius: 10,
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-surface)',
+                  fontSize: 12,
+                }}
+              />
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ minHeight: 32, padding: '0 12px', fontSize: 12 }}
+                onClick={handleSaveCover}
+              >
+                Salvar
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Status & Format */}
+        <div style={{ marginTop: 16 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
             Prateleira / Status
           </div>
@@ -172,12 +285,30 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
               );
             })}
           </div>
+
+          <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+            {FORMAT_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onPatch(item.id, { format: opt.value })}
+                className={`tag-badge ${item.format === opt.value ? 'iris' : ''}`}
+                style={{
+                  border: item.format === opt.value ? '1px solid var(--accent-iris)' : '1px solid var(--border-subtle)',
+                  cursor: 'pointer',
+                  padding: '5px 10px',
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Progress slider */}
         <div
           style={{
-            marginTop: 16,
+            marginTop: 14,
             padding: 13,
             borderRadius: 16,
             background: 'var(--bg-elevated)',
@@ -190,7 +321,7 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
               Progresso
             </span>
             <span className="mono" style={{ fontSize: 12, color: 'var(--accent-amber)', fontWeight: 600 }}>
-              {item.currentPage}/{item.book.pages} ({pct}%)
+              {sliderPage}/{item.book.pages} ({pct}%)
             </span>
           </div>
           <input
@@ -198,15 +329,20 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
             className="mariposa-range"
             min={0}
             max={item.book.pages}
-            value={item.currentPage}
-            onChange={(e) => {
-              const next = Number(e.target.value);
-              onUpdate({
-                ...item,
-                currentPage: next,
-                status: next >= item.book.pages ? 'read' : next > 0 ? 'reading' : 'want_to_read',
-              });
-            }}
+            value={sliderPage}
+            onChange={(e) => setSliderPage(Number(e.target.value))}
+            onMouseUp={() =>
+              onPatch(item.id, {
+                currentPage: sliderPage,
+                status: sliderPage >= item.book.pages ? 'read' : sliderPage > 0 ? 'reading' : 'want_to_read',
+              })
+            }
+            onTouchEnd={() =>
+              onPatch(item.id, {
+                currentPage: sliderPage,
+                status: sliderPage >= item.book.pages ? 'read' : sliderPage > 0 ? 'reading' : 'want_to_read',
+              })
+            }
           />
           <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
             {[10, 25, 50].map((inc) => (
@@ -235,7 +371,7 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
         {/* Rating */}
         <div
           style={{
-            marginTop: 14,
+            marginTop: 12,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -248,21 +384,21 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
           <span style={{ fontSize: 12.5, fontWeight: 600 }}>Sua avaliação (meia-estrela)</span>
           <StarRating
             value={item.rating}
-            onChange={(rating) => onUpdate({ ...item, rating: rating || null })}
+            onChange={(rating) => onPatch(item.id, { rating: rating || null })}
             size={20}
           />
         </div>
 
-        {/* Synopsis */}
-        <p style={{ margin: '16px 0 0', fontSize: 13, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
-          {item.book.synopsis}
-        </p>
+        {item.book.synopsis && (
+          <p style={{ margin: '14px 0 0', fontSize: 13, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+            {item.book.synopsis}
+          </p>
+        )}
 
-        {/* Quote highlight */}
         {item.quote && (
           <div
             style={{
-              marginTop: 14,
+              marginTop: 12,
               padding: 13,
               borderRadius: 14,
               borderLeft: '3px solid var(--accent-iris)',
@@ -276,14 +412,28 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
           </div>
         )}
 
-        {/* Quick quote / note */}
-        <div style={{ marginTop: 16 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
-            Salvar citação ou nota rápida
+        {/* Quick quote / spoiler-locked note */}
+        <div style={{ marginTop: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              Citação ou nota no diário
+            </span>
+            <button
+              type="button"
+              onClick={() => setSealSpoiler((v) => !v)}
+              className={`tag-badge ${sealSpoiler ? 'iris' : ''}`}
+              style={{
+                border: sealSpoiler ? '1px solid var(--accent-iris)' : '1px solid var(--border-subtle)',
+                cursor: 'pointer',
+              }}
+            >
+              <Lock size={11} />
+              {sealSpoiler ? `Selada até pág. ${sliderPage}` : 'Selar spoiler'}
+            </button>
           </div>
           <textarea
             className="textarea-mariposa"
-            placeholder="Um trecho que te marcou ou impressão sem spoiler..."
+            placeholder="Um trecho marcante ou reação para a Leitura a Dois..."
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
           />
@@ -291,7 +441,7 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
             type="button"
             className="btn-secondary"
             style={{ marginTop: 8, width: '100%' }}
-            onClick={addNote}
+            onClick={submitNote}
           >
             <Sparkles size={14} color="var(--accent-amber)" />
             Guardar no diário
@@ -312,7 +462,7 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, color: 'var(--text-muted)', fontSize: 11 }}>
-                  <span>{n.isQuote ? 'Citação' : 'Nota'}</span>
+                  <span>{n.isSpoiler ? '🔒 Nota selada' : n.isQuote ? 'Citação' : 'Nota'}</span>
                   <span className="mono">{n.page ? `pág. ${n.page}` : n.createdAt}</span>
                 </div>
                 <div>{n.text}</div>
@@ -320,6 +470,21 @@ export const BookDetailSheet: React.FC<BookDetailSheetProps> = ({
             ))}
           </div>
         )}
+
+        {/* Delete */}
+        <button
+          type="button"
+          className="btn-ghost"
+          onClick={handleDelete}
+          style={{
+            marginTop: 16,
+            width: '100%',
+            justifyContent: 'center',
+            color: 'var(--accent-terracotta)',
+          }}
+        >
+          <Trash2 size={14} /> Remover da estante
+        </button>
       </div>
     </div>
   );

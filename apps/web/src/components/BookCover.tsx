@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Book } from '@mariposa/shared';
+import { getCoverProxyUrl } from '../lib/api';
 
 interface BookCoverProps {
   book: Book;
@@ -84,6 +85,49 @@ function renderMotif(book: Book) {
 export const BookCover: React.FC<BookCoverProps> = ({ book, size = 'md', className }) => {
   const cfg = SIZES[size];
   const lastAuthorWord = book.author.split(' ').slice(-1)[0];
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [book.coverUrl]);
+
+  const proxiedUrl = !imgFailed ? getCoverProxyUrl(book.coverUrl) : undefined;
+
+  if (proxiedUrl) {
+    return (
+      <div
+        className={`editorial-cover ${className ?? ''}`}
+        style={{
+          background: book.coverSecondary,
+          position: 'relative',
+        }}
+      >
+        <img
+          src={proxiedUrl}
+          alt={`Capa de ${book.title}`}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            display: 'block',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 4,
+            background: 'linear-gradient(90deg, rgba(255,255,255,0.28), rgba(0,0,0,0.08))',
+            pointerEvents: 'none',
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -99,7 +143,6 @@ export const BookCover: React.FC<BookCoverProps> = ({ book, size = 'md', classNa
     >
       {renderMotif(book)}
 
-      {/* Lombada lateral simulada */}
       <div
         style={{
           position: 'absolute',

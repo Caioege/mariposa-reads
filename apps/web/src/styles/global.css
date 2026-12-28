@@ -748,6 +748,16 @@ button {
   }
 }
 
+.spin {
+  animation: mariposaSpin 0.8s linear infinite;
+}
+
+@keyframes mariposaSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Toast */
 .toast-banner {
   position: absolute;

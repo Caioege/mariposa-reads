@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
   Copy,
+  Download,
   FileSpreadsheet,
   RefreshCw,
   Upload,
@@ -9,31 +10,41 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
-  importedRowToUserBook,
   parseBookImportCsv,
   SAMPLE_GOODREADS_CSV,
   SKOOB_ASSISTANT_SNIPPET,
 } from '@mariposa/shared';
-import type { ImportPreviewRow, ImportSource, UserBook } from '@mariposa/shared';
+import type { ImportPreviewRow, ImportSource, LibraryResponse } from '@mariposa/shared';
+import { getExportUrl, importCsvToServer } from '../lib/api';
 
 interface ImportHubTabProps {
-  onImportBooks: (newBooks: UserBook[]) => void;
+  userId: string;
+  onLibraryReplaced: (lib: LibraryResponse) => void;
   onToast: (msg: string) => void;
 }
 
-export const ImportHubTab: React.FC<ImportHubTabProps> = ({ onImportBooks, onToast }) => {
+export const ImportHubTab: React.FC<ImportHubTabProps> = ({
+  userId,
+  onLibraryReplaced,
+  onToast,
+}) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [rawCsv, setRawCsv] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | undefined>(undefined);
   const [preview, setPreview] = useState<{ source: ImportSource; rows: ImportPreviewRow[] } | null>(
     null,
   );
+  const [importing, setImporting] = useState(false);
   const [showSkoobScript, setShowSkoobScript] = useState(false);
 
-  const handleCsvContent = (csvText: string) => {
+  const handleCsvContent = (csvText: string, name?: string) => {
     const parsed = parseBookImportCsv(csvText);
     if (parsed.rows.length === 0) {
       onToast('Nenhum livro válido encontrado no CSV.');
       return;
     }
+    setRawCsv(csvText);
+    setFileName(name);
     setPreview(parsed);
     onToast(`${parsed.rows.length} livro(s) detectados (${parsed.source.toUpperCase()})`);
   };
@@ -43,18 +54,32 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({ onImportBooks, onToa
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      handleCsvContent(String(reader.result ?? ''));
+      handleCsvContent(String(reader.result ?? ''), file.name);
     };
     reader.readAsText(file, 'utf-8');
     e.target.value = '';
   };
 
-  const handleCommitImport = () => {
-    if (!preview) return;
-    const mapped = preview.rows.map((row, idx) => importedRowToUserBook(row, idx));
-    onImportBooks(mapped);
-    onToast(`${mapped.length} livros adicionados à sua estante!`);
-    setPreview(null);
+  const handleCommitImport = async () => {
+    if (!rawCsv || !preview) return;
+    setImporting(true);
+    try {
+      const result = await importCsvToServer({
+        userId,
+        fileName,
+        csvText: rawCsv,
+      });
+      onLibraryReplaced(result.library);
+      onToast(
+        `Importado! ${result.summary.createdCount} novo(s), ${result.summary.updatedCount} atualizado(s).`,
+      );
+      setPreview(null);
+      setRawCsv(null);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Falha ao importar CSV.');
+    } finally {
+      setImporting(false);
+    }
   };
 
   const copyScript = async () => {
@@ -70,10 +95,10 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({ onImportBooks, onToa
     <div>
       <header style={{ marginBottom: 16 }}>
         <h1 className="serif" style={{ margin: 0, fontSize: 24, letterSpacing: '-0.025em' }}>
-          Importar & Sincronizar
+          Importar & Exportar
         </h1>
         <p style={{ margin: '5px 0 0', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-          Seus livros são seus. Traga sua biblioteca do Skoob, Goodreads ou StoryGraph — sem pedir sua senha.
+          Traga sua biblioteca do Skoob, Goodreads ou StoryGraph — ou exporte tudo em 1 clique.
         </p>
       </header>
 
@@ -128,7 +153,7 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({ onImportBooks, onToa
           <button
             type="button"
             className="btn-secondary"
-            onClick={() => handleCsvContent(SAMPLE_GOODREADS_CSV)}
+            onClick={() => handleCsvContent(SAMPLE_GOODREADS_CSV, 'exemplo-goodreads.csv')}
           >
             Testar CSV exemplo
           </button>
@@ -183,12 +208,38 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({ onImportBooks, onToa
             <button type="button" className="btn-secondary" onClick={() => setPreview(null)}>
               Cancelar
             </button>
-            <button type="button" className="btn-primary" onClick={handleCommitImport}>
-              Adicionar à estante
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={importing}
+              onClick={handleCommitImport}
+            >
+              {importing ? 'Importando…' : 'Salvar na estante'}
             </button>
           </div>
         </section>
       )}
+
+      {/* Export section */}
+      <div className="section-header">
+        <h2 className="section-title">Exportar minha biblioteca</h2>
+      </div>
+      <section className="surface-card" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <a
+          href={getExportUrl('csv', userId)}
+          className="btn-secondary"
+          style={{ textDecoration: 'none' }}
+        >
+          <Download size={14} /> CSV (Goodreads)
+        </a>
+        <a
+          href={getExportUrl('json', userId)}
+          className="btn-secondary"
+          style={{ textDecoration: 'none' }}
+        >
+          <Download size={14} /> JSON completo
+        </a>
+      </section>
 
       {/* Platform cards */}
       <div className="section-header">
@@ -196,7 +247,6 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({ onImportBooks, onToa
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {/* Skoob */}
         <article className="surface-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
             <div>
@@ -233,18 +283,16 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({ onImportBooks, onToa
           )}
         </article>
 
-        {/* Goodreads & StoryGraph */}
         <article className="surface-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ fontSize: 14.5, fontWeight: 700 }}>Goodreads & The StoryGraph</div>
             <span className="tag-badge sage">CSV Oficial</span>
           </div>
           <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-            Importação idempotente preservando ISBN, meia-estrela, resenhas, datas de leitura e prateleiras customizadas.
+            Importação idempotente direto na API preservando ISBN, meia-estrela, resenhas e datas de leitura.
           </p>
         </article>
 
-        {/* Hardcover real sync */}
         <article className="surface-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ fontSize: 14.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -254,11 +302,10 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({ onImportBooks, onToa
             <span className="tag-badge iris">Fase 2</span>
           </div>
           <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-            Único app moderno com API GraphQL oficial aberta: permitirá sincronizar progresso e avaliações automaticamente com seu token pessoal.
+            Sincronização bidirecional real com seu token pessoal via API GraphQL oficial do Hardcover.
           </p>
         </article>
 
-        {/* Privacy note */}
         <div
           style={{
             display: 'flex',
@@ -272,7 +319,7 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({ onImportBooks, onToa
           }}
         >
           <ShieldCheck size={16} color="var(--accent-sage)" style={{ flexShrink: 0 }} />
-          Zero lock-in: você poderá exportar toda a biblioteca e notas do Mariposa em CSV/JSON em 1 clique.
+          Zero lock-in: exporte toda a biblioteca e notas do Mariposa em CSV ou JSON quando quiser.
         </div>
       </div>
     </div>

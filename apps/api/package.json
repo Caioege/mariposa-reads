@@ -2,20 +2,30 @@
   "name": "@mariposa/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Backend REST do Mariposa (Fastify + Prisma + MySQL 8.0) — estruturado para a Fase 1.",
+  "type": "module",
+  "description": "Backend REST do Mariposa (Fastify + Prisma + MySQL 8.0 + BrasilAPI/Google Books/Open Library).",
   "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:setup": "prisma generate && prisma db push && tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@fastify/cors": "^10.0.1",
     "@prisma/client": "^6.1.0",
     "dotenv": "^16.4.7",
     "fastify": "^5.2.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@types/node": "^22.10.5",
     "prisma": "^6.1.0",
+    "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }
 }

@@ -20,6 +20,10 @@ export interface Book {
   year: number;
   publisher: string;
   isbn13?: string;
+  isbn10?: string;
+  coverUrl?: string;
+  externalSource?: string;
+  externalId?: string;
   genres: string[];
   synopsis: string;
   spineColor: string;
@@ -35,6 +39,8 @@ export interface ReadingNote {
   page?: number;
   isQuote?: boolean;
   isSpoiler?: boolean;
+  spoilerPage?: number;
+  isPrivate?: boolean;
   createdAt: string;
 }
 
@@ -65,6 +71,19 @@ export interface ShelfDefinition {
   filter: 'all' | 'favorites' | 'reading' | 'want_to_read' | 'read_2026' | 'dnf';
 }
 
+export interface UserProfile {
+  id: string;
+  name: string;
+  handle: string;
+  email?: string;
+  bio: string;
+  initials: string;
+  accentColor: string;
+  yearlyGoal: number;
+  shelfTheme: string;
+  streakDays: number;
+}
+
 export interface BuddyReadMember {
   id: string;
   name: string;
@@ -75,6 +94,16 @@ export interface BuddyReadMember {
   lastUpdate: string;
 }
 
+export interface BuddyReadNoteItem {
+  id: string;
+  authorId: string;
+  authorName: string;
+  page: number;
+  unlocked: boolean;
+  content: string;
+  createdAt: string;
+}
+
 export interface BuddyRead {
   id: string;
   book: Book;
@@ -82,6 +111,7 @@ export interface BuddyRead {
   lockedNotesCount: number;
   nextUnlockPage: number;
   recentReaction: string;
+  notes: BuddyReadNoteItem[];
 }
 
 export type ShareCardFormat = 'story' | 'feed' | 'x';
@@ -112,4 +142,89 @@ export interface ImportPreviewRow {
   shelves: string[];
   review?: string;
   readCount: number;
+}
+
+export interface ImportResultSummary {
+  source: ImportSource;
+  totalRows: number;
+  createdCount: number;
+  updatedCount: number;
+  failedCount: number;
+}
+
+export interface BookSearchResult {
+  id: string;
+  title: string;
+  author: string;
+  isbn13?: string;
+  isbn10?: string;
+  pages: number;
+  year: number;
+  publisher: string;
+  synopsis: string;
+  coverUrl?: string;
+  genres: string[];
+  source: 'local' | 'brasilapi' | 'google' | 'openlibrary' | 'hybrid';
+  externalId?: string;
+  spineColor: string;
+  spineAccent: string;
+  spineTextColor: string;
+  coverSecondary: string;
+  coverMotif: CoverMotif;
+}
+
+export interface ApiHealth {
+  ok: boolean;
+  storage: 'mysql' | 'memory';
+  databaseConfigured: boolean;
+  databaseConnected: boolean;
+  message: string;
+  googleBooksKeyConfigured: boolean;
+}
+
+export interface AddBookPayload {
+  userId?: string;
+  title: string;
+  author: string;
+  isbn13?: string;
+  isbn10?: string;
+  pages?: number;
+  year?: number;
+  publisher?: string;
+  synopsis?: string;
+  coverUrl?: string;
+  genres?: string[];
+  externalSource?: string;
+  externalId?: string;
+  spineColor?: string;
+  spineAccent?: string;
+  spineTextColor?: string;
+  coverSecondary?: string;
+  coverMotif?: CoverMotif;
+  status?: ReadingStatus;
+  format?: BookFormat;
+  currentPage?: number;
+  rating?: number | null;
+}
+
+export interface UpdateUserBookPayload {
+  status?: ReadingStatus;
+  format?: BookFormat;
+  currentPage?: number;
+  rating?: number | null;
+  isFavorite?: boolean;
+  favoriteRank?: number | null;
+  review?: string | null;
+  spineColor?: string;
+  spineAccent?: string;
+  coverUrl?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}
+
+export interface LibraryResponse {
+  storage: 'mysql' | 'memory';
+  user: UserProfile;
+  books: UserBook[];
+  buddyReads: BuddyRead[];
 }
