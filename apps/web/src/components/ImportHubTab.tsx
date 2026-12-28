@@ -12,8 +12,6 @@ import {
 } from './icons';
 import {
   parseBookImportCsv,
-  SAMPLE_GOODREADS_CSV,
-  SAMPLE_KINDLE_CLIPPINGS,
   SKOOB_ASSISTANT_SNIPPET,
 } from '@mariposa/shared';
 import type {
@@ -24,7 +22,7 @@ import type {
 } from '@mariposa/shared';
 import {
   connectHardcover,
-  getExportUrl,
+  downloadExport,
   getHardcoverStatus,
   importCsvToServer,
   importKindleClippings,
@@ -253,13 +251,6 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({
           >
             <FileSpreadsheet size={15} /> Escolher CSV
           </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => handleCsvContent(SAMPLE_GOODREADS_CSV, 'exemplo-goodreads.csv')}
-          >
-            Testar CSV exemplo
-          </button>
         </div>
       </section>
 
@@ -303,7 +294,7 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({
               Cancelar
             </button>
             <button type="button" className="btn-primary" disabled={importing} onClick={handleCommitImport}>
-              {importing ? 'Importando…' : 'Salvar no MySQL'}
+              {importing ? 'Importando…' : 'Importar para minha estante'}
             </button>
           </div>
         </section>
@@ -341,15 +332,6 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({
           >
             Enviar .txt
           </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            style={{ fontSize: 12, minHeight: 34 }}
-            disabled={importing}
-            onClick={() => runKindleImport(SAMPLE_KINDLE_CLIPPINGS)}
-          >
-            Testar exemplo
-          </button>
         </div>
       </article>
 
@@ -368,7 +350,7 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({
           </span>
         </div>
         <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--text-secondary)' }}>
-          Cole seu token pessoal do Hardcover (armazenado criptografado com AES-256-GCM no MySQL).
+          Cole seu token pessoal do Hardcover (armazenado criptografado com AES-256-GCM com segurança).
         </p>
         {!hcStatus.connected ? (
           <div style={{ display: 'flex', gap: 6 }}>
@@ -421,12 +403,34 @@ export const ImportHubTab: React.FC<ImportHubTabProps> = ({
         <h2 className="section-title">Exportar minha biblioteca</h2>
       </div>
       <section className="surface-card" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <a href={getExportUrl('csv', userId)} className="btn-secondary" style={{ textDecoration: 'none' }}>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={async () => {
+            try {
+              await downloadExport('csv');
+              onToast('Backup CSV baixado!');
+            } catch (err) {
+              onToast(err instanceof Error ? err.message : 'Erro ao exportar CSV.');
+            }
+          }}
+        >
           <Download size={14} /> CSV (Goodreads)
-        </a>
-        <a href={getExportUrl('json', userId)} className="btn-secondary" style={{ textDecoration: 'none' }}>
+        </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={async () => {
+            try {
+              await downloadExport('json');
+              onToast('Backup JSON baixado!');
+            } catch (err) {
+              onToast(err instanceof Error ? err.message : 'Erro ao exportar JSON.');
+            }
+          }}
+        >
           <Download size={14} /> JSON completo
-        </a>
+        </button>
       </section>
 
       {/* Skoob */}

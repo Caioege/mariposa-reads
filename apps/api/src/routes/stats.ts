@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { requireAuth } from '../lib/requestAuth';
 import type { LibraryRepository } from '../repositories/types';
 
 const createSessionSchema = z.object({
@@ -13,19 +14,20 @@ const createSessionSchema = z.object({
 
 export function registerStatsRoutes(app: FastifyInstance, repo: LibraryRepository) {
   app.post('/api/sessions', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = createSessionSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Dados da sessão inválidos.' });
     }
-    const result = await repo.logReadingSession(parsed.data.userId, parsed.data);
+    const result = await repo.logReadingSession(authUserId, parsed.data);
     return reply.status(201).send(result);
   });
 
-  app.get<{ Querystring: { userId?: string; year?: string } }>(
-    '/api/stats',
-    async (request) => {
-      const yearNum = Number(request.query.year) || new Date().getFullYear();
-      return repo.getReadingStats(request.query.userId, yearNum);
-    },
-  );
+  app.get<{ Querystring: { year?: string } }>('/api/stats', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
+    const yearNum = Number(request.query.year) || new Date().getFullYear();
+    return repo.getReadingStats(authUserId, yearNum);
+  });
 }

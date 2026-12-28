@@ -520,8 +520,10 @@ export class MemoryLibraryRepository implements LibraryRepository {
   async updateUserBook(
     userBookId: string,
     payload: UpdateUserBookPayload,
+    ownerUserId?: string,
   ): Promise<UserBook | null> {
     for (const [userId, shelf] of this.booksByUser.entries()) {
+      if (ownerUserId && userId !== ownerUserId) continue;
       const idx = shelf.findIndex((ub) => ub.id === userBookId);
       if (idx === -1) continue;
 
@@ -614,8 +616,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
     return null;
   }
 
-  async deleteUserBook(userBookId: string): Promise<boolean> {
+  async deleteUserBook(userBookId: string, ownerUserId?: string): Promise<boolean> {
     for (const [userId, shelf] of this.booksByUser.entries()) {
+      if (ownerUserId && userId !== ownerUserId) continue;
       const next = shelf.filter((ub) => ub.id !== userBookId);
       if (next.length !== shelf.length) {
         this.booksByUser.set(userId, next);
@@ -625,8 +628,13 @@ export class MemoryLibraryRepository implements LibraryRepository {
     return false;
   }
 
-  async addNote(userBookId: string, input: AddNoteInput): Promise<ReadingNote | null> {
+  async addNote(
+    userBookId: string,
+    input: AddNoteInput,
+    ownerUserId?: string,
+  ): Promise<ReadingNote | null> {
     for (const [userId, shelf] of this.booksByUser.entries()) {
+      if (ownerUserId && userId !== ownerUserId) continue;
       const item = shelf.find((ub) => ub.id === userBookId);
       if (!item) continue;
 
@@ -668,9 +676,10 @@ export class MemoryLibraryRepository implements LibraryRepository {
     return null;
   }
 
-  async deleteNote(noteId: string): Promise<boolean> {
+  async deleteNote(noteId: string, ownerUserId?: string): Promise<boolean> {
     let removed = false;
-    for (const shelf of this.booksByUser.values()) {
+    for (const [userId, shelf] of this.booksByUser.entries()) {
+      if (ownerUserId && userId !== ownerUserId) continue;
       for (const ub of shelf) {
         const before = ub.notes.length;
         ub.notes = ub.notes.filter((n) => n.id !== noteId);
@@ -750,10 +759,19 @@ export class MemoryLibraryRepository implements LibraryRepository {
     return true;
   }
 
-  async toggleBookInShelf(shelfId: string, userBookId: string): Promise<CustomShelf | null> {
-    for (const list of this.shelvesByUser.values()) {
+  async toggleBookInShelf(
+    shelfId: string,
+    userBookId: string,
+    ownerUserId?: string,
+  ): Promise<CustomShelf | null> {
+    for (const [userId, list] of this.shelvesByUser.entries()) {
+      if (ownerUserId && userId !== ownerUserId) continue;
       const shelf = list.find((s) => s.id === shelfId);
       if (!shelf) continue;
+      if (ownerUserId) {
+        const userShelfBooks = this.booksByUser.get(ownerUserId) ?? [];
+        if (!userShelfBooks.some((ub) => ub.id === userBookId)) return null;
+      }
       if (shelf.bookIds.includes(userBookId)) {
         shelf.bookIds = shelf.bookIds.filter((id) => id !== userBookId);
       } else {

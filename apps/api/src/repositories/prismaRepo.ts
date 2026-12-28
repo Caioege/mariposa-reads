@@ -784,12 +784,14 @@ export class PrismaLibraryRepository implements LibraryRepository {
   async updateUserBook(
     userBookId: string,
     payload: UpdateUserBookPayload,
+    ownerUserId?: string,
   ): Promise<UserBook | null> {
     const existing = await this.prisma.userBook.findUnique({
       where: { id: userBookId },
       include: { book: true },
     });
     if (!existing) return null;
+    if (ownerUserId && existing.userId !== ownerUserId) return null;
 
     // Exclusividade da posição no Top 4
     if (
@@ -878,8 +880,15 @@ export class PrismaLibraryRepository implements LibraryRepository {
     return this.mapUserBook(updated);
   }
 
-  async deleteUserBook(userBookId: string): Promise<boolean> {
+  async deleteUserBook(userBookId: string, ownerUserId?: string): Promise<boolean> {
     try {
+      if (ownerUserId) {
+        const existing = await this.prisma.userBook.findUnique({
+          where: { id: userBookId },
+          select: { userId: true },
+        });
+        if (!existing || existing.userId !== ownerUserId) return false;
+      }
       await this.prisma.userBook.delete({ where: { id: userBookId } });
       return true;
     } catch {
@@ -887,9 +896,14 @@ export class PrismaLibraryRepository implements LibraryRepository {
     }
   }
 
-  async addNote(userBookId: string, input: AddNoteInput): Promise<ReadingNote | null> {
+  async addNote(
+    userBookId: string,
+    input: AddNoteInput,
+    ownerUserId?: string,
+  ): Promise<ReadingNote | null> {
     const ub = await this.prisma.userBook.findUnique({ where: { id: userBookId } });
     if (!ub) return null;
+    if (ownerUserId && ub.userId !== ownerUserId) return null;
 
     const note = await this.prisma.readingNote.create({
       data: {
@@ -915,8 +929,15 @@ export class PrismaLibraryRepository implements LibraryRepository {
     };
   }
 
-  async deleteNote(noteId: string): Promise<boolean> {
+  async deleteNote(noteId: string, ownerUserId?: string): Promise<boolean> {
     try {
+      if (ownerUserId) {
+        const existing = await this.prisma.readingNote.findUnique({
+          where: { id: noteId },
+          select: { userId: true },
+        });
+        if (!existing || existing.userId !== ownerUserId) return false;
+      }
       await this.prisma.readingNote.delete({ where: { id: noteId } });
       return true;
     } catch {
@@ -1049,12 +1070,24 @@ export class PrismaLibraryRepository implements LibraryRepository {
     }
   }
 
-  async toggleBookInShelf(shelfId: string, userBookId: string): Promise<CustomShelf | null> {
+  async toggleBookInShelf(
+    shelfId: string,
+    userBookId: string,
+    ownerUserId?: string,
+  ): Promise<CustomShelf | null> {
     const shelf = await this.prisma.shelf.findUnique({
       where: { id: shelfId },
       include: { items: { orderBy: { position: 'asc' } } },
     });
     if (!shelf) return null;
+    if (ownerUserId && shelf.userId !== ownerUserId) return null;
+    if (ownerUserId) {
+      const ub = await this.prisma.userBook.findUnique({
+        where: { id: userBookId },
+        select: { userId: true },
+      });
+      if (!ub || ub.userId !== ownerUserId) return null;
+    }
 
     const existing = shelf.items.find((it) => it.userBookId === userBookId);
     if (existing) {

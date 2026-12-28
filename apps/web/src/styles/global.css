@@ -66,7 +66,8 @@ button {
 
 @media (min-width: 560px) {
   .desktop-stage {
-    padding: 18px 16px 28px;
+    justify-content: center;
+    padding: 20px 16px;
     background:
       radial-gradient(circle at 20% 15%, rgba(242, 169, 59, 0.14), transparent 36%),
       radial-gradient(circle at 82% 85%, rgba(155, 126, 222, 0.14), transparent 38%),
@@ -1051,4 +1052,102 @@ input[type='range'].mariposa-range::-webkit-slider-thumb {
   border-color: var(--accent-amber);
   color: var(--text-primary);
   transform: translateY(-1px);
+}
+
+/* Tela de boas-vindas e autenticação real */
+.welcome-loading {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 100%;
+}
+
+.welcome-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: calc(100dvh - 56px);
+  justify-content: center;
+}
+
+.welcome-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.welcome-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 6px 8px 0;
+}
+
+.welcome-subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-width: 300px;
+}
+
+.welcome-card {
+  padding: 16px;
+}
+
+.oauth-btn-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: #1e1a26;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.welcome-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.welcome-divider::before,
+.welcome-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.welcome-error {
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(224, 113, 87, 0.14);
+  border: 1px solid rgba(224, 113, 87, 0.35);
+  color: var(--accent-terracotta);
+}
+
+.welcome-footnote {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 0 12px;
 }

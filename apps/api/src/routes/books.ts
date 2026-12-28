@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buildMatchHash, normalizeIsbn } from '@mariposa/shared';
 import type { BookSearchResult } from '@mariposa/shared';
+import { getAuthenticatedUserId, requireAuth } from '../lib/requestAuth';
 import type { LibraryRepository } from '../repositories/types';
 import { lookupBookByIsbn, searchBooksOnline } from '../services/bookSearch';
 import { fetchProxiedCover, warmCoverCache } from '../services/coverProxy';
@@ -124,16 +125,14 @@ export function registerBookRoutes(app: FastifyInstance, repo: LibraryRepository
     },
   );
 
-  app.get<{ Params: { id: string }; Querystring: { userId?: string } }>(
-    '/api/books/:id/details',
-    async (request, reply) => {
-      const details = await repo.getBookDetails(request.params.id, request.query.userId);
-      if (!details) {
-        return reply.status(404).send({ error: 'Livro não encontrado no catálogo.' });
-      }
-      return details;
-    },
-  );
+  app.get<{ Params: { id: string } }>('/api/books/:id/details', async (request, reply) => {
+    const viewerUserId = getAuthenticatedUserId(request) ?? undefined;
+    const details = await repo.getBookDetails(request.params.id, viewerUserId);
+    if (!details) {
+      return reply.status(404).send({ error: 'Livro não encontrado no catálogo.' });
+    }
+    return details;
+  });
 
   app.post('/api/books/ensure', async (request, reply) => {
     const parsed = ensureBookSchema.safeParse(request.body);
@@ -145,7 +144,9 @@ export function registerBookRoutes(app: FastifyInstance, repo: LibraryRepository
     return book;
   });
 
-  app.post('/api/books/hydrate-covers', async () => {
+  app.post('/api/books/hydrate-covers', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const missing = await repo.listBooksMissingCover(24);
     let updated = 0;
 

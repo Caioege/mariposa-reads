@@ -73,10 +73,18 @@ export interface LibraryRepository {
   upsertCatalogBooks(books: BookSearchResult[]): Promise<BookSearchResult[]>;
   getCatalogCount(): Promise<number>;
   addBook(userId: string | undefined, payload: AddBookPayload): Promise<UserBook>;
-  updateUserBook(userBookId: string, payload: UpdateUserBookPayload): Promise<UserBook | null>;
-  deleteUserBook(userBookId: string): Promise<boolean>;
-  addNote(userBookId: string, input: AddNoteInput): Promise<ReadingNote | null>;
-  deleteNote(noteId: string): Promise<boolean>;
+  updateUserBook(
+    userBookId: string,
+    payload: UpdateUserBookPayload,
+    ownerUserId?: string,
+  ): Promise<UserBook | null>;
+  deleteUserBook(userBookId: string, ownerUserId?: string): Promise<boolean>;
+  addNote(
+    userBookId: string,
+    input: AddNoteInput,
+    ownerUserId?: string,
+  ): Promise<ReadingNote | null>;
+  deleteNote(noteId: string, ownerUserId?: string): Promise<boolean>;
   createShelf(
     userId: string | undefined,
     input: { name: string; description?: string; isPublic?: boolean; bookIds?: string[] },
@@ -88,7 +96,11 @@ export interface LibraryRepository {
   ): Promise<CustomShelf | null>;
   reorderShelves(userId: string | undefined, shelfIds: string[]): Promise<CustomShelf[]>;
   deleteShelf(userId: string | undefined, shelfId: string): Promise<boolean>;
-  toggleBookInShelf(shelfId: string, userBookId: string): Promise<CustomShelf | null>;
+  toggleBookInShelf(
+    shelfId: string,
+    userBookId: string,
+    ownerUserId?: string,
+  ): Promise<CustomShelf | null>;
   createBuddyRead(bookId: string, memberUserIds: string[]): Promise<BuddyRead | null>;
   logReadingSession(
     userId: string | undefined,

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { FeedFilter } from '@mariposa/shared';
+import { requireAuth } from '../lib/requestAuth';
 import type { LibraryRepository } from '../repositories/types';
 
 const targetTypeSchema = z.enum(['REVIEW', 'SESSION', 'NOTE']);
@@ -22,32 +23,34 @@ const commentSchema = z.object({
 const VALID_FILTERS: FeedFilter[] = ['all', 'reviews', 'quotes', 'progress', 'history'];
 
 export function registerFeedRoutes(app: FastifyInstance, repo: LibraryRepository) {
-  app.get<{ Querystring: { userId?: string; filter?: string } }>('/api/feed', async (request) => {
+  app.get<{ Querystring: { filter?: string } }>('/api/feed', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const rawFilter = (request.query.filter ?? 'all') as FeedFilter;
     const filter: FeedFilter = VALID_FILTERS.includes(rawFilter) ? rawFilter : 'all';
-    const items = await repo.getFeed(request.query.userId, filter);
+    const items = await repo.getFeed(authUserId, filter);
     return { filter, total: items.length, items };
   });
 
   app.post('/api/feed/like', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = likeSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Parâmetros de curtida inválidos.' });
     }
-    return repo.toggleFeedLike(
-      parsed.data.userId,
-      parsed.data.targetType,
-      parsed.data.targetId,
-    );
+    return repo.toggleFeedLike(authUserId, parsed.data.targetType, parsed.data.targetId);
   });
 
   app.post('/api/feed/comment', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = commentSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Comentário inválido.' });
     }
     const created = await repo.addFeedComment(
-      parsed.data.userId,
+      authUserId,
       parsed.data.targetType,
       parsed.data.targetId,
       parsed.data.content.trim(),

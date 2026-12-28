@@ -1,7 +1,11 @@
 import crypto from 'node:crypto';
 
-const TOKEN_SECRET =
-  process.env.AUTH_SECRET?.trim() || 'mariposa-local-dev-secret-change-in-production';
+const DEFAULT_DEV_SECRET = 'mariposa-local-dev-secret-change-in-production';
+const TOKEN_SECRET = process.env.AUTH_SECRET?.trim() || DEFAULT_DEV_SECRET;
+
+export function isUsingDefaultAuthSecret(): boolean {
+  return !process.env.AUTH_SECRET?.trim();
+}
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -11,6 +15,7 @@ export function hashPassword(password: string): string {
 
 export function verifyPassword(password: string, storedHash: string): boolean {
   if (!storedHash || storedHash === 'local-only') {
+    if (process.env.NODE_ENV === 'production') return false;
     return password === 'mariposa123';
   }
   const parts = storedHash.split(':');

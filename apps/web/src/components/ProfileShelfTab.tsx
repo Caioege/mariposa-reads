@@ -149,11 +149,8 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
               width: 58,
               height: 58,
               borderRadius: '50%',
-              background:
-                user.initials === 'A'
-                  ? 'linear-gradient(145deg, #BFA8F5, #6D4FC2)'
-                  : 'linear-gradient(145deg, #FFCA6B, #E07157)',
-              color: user.initials === 'A' ? '#FFFFFF' : '#18120D',
+              background: `linear-gradient(145deg, ${user.accentColor || '#F2A93B'}, #6D4FC2)`,
+              color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -453,6 +450,23 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
           })}
 
           {/* Predefined shelves */}
+          {predefinedRows.length === 0 && orderedCustomShelves.length === 0 && (
+            <section
+              className="surface-card"
+              style={{ textAlign: 'center', padding: '24px 18px' }}
+            >
+              <Library size={26} color="var(--accent-amber)" style={{ marginBottom: 8 }} />
+              <div className="serif" style={{ fontSize: 18, fontWeight: 600, marginBottom: 4 }}>
+                Sua estante está pronta
+              </div>
+              <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                Adicione seu primeiro livro para ver as lombadas reais ganharem vida na prateleira.
+              </p>
+              <button type="button" className="btn-primary" onClick={onOpenSearch}>
+                <Plus size={14} /> Adicionar primeiro livro
+              </button>
+            </section>
+          )}
           {predefinedRows.map((row) => (
             <section key={row.id}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { parseBookImportCsv, parseKindleClippings, toGoodreadsCsv } from '@mariposa/shared';
+import { getAuthenticatedUserId, requireAuth } from '../lib/requestAuth';
 import type { LibraryRepository } from '../repositories/types';
 import { lookupBookByIsbn, searchBooksOnline } from '../services/bookSearch';
 import {
@@ -29,6 +30,8 @@ const hardcoverConnectSchema = z.object({
 
 export function registerImportRoutes(app: FastifyInstance, repo: LibraryRepository) {
   app.post('/api/imports/csv', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = importCsvSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Envie um arquivo CSV válido.' });
@@ -41,7 +44,7 @@ export function registerImportRoutes(app: FastifyInstance, repo: LibraryReposito
 
     let enrichedCount = 0;
     const summary = await repo.importCsvRows(
-      parsed.data.userId,
+      authUserId,
       source,
       parsed.data.fileName,
       rows,
@@ -57,7 +60,7 @@ export function registerImportRoutes(app: FastifyInstance, repo: LibraryReposito
             ? await lookupBookByIsbn(row.isbn13)
             : (await searchBooksOnline(`${row.title} ${row.author}`))[0] ?? null;
           if (found?.coverUrl) {
-            await repo.addBook(parsed.data.userId, {
+            await repo.addBook(authUserId, {
               title: row.title,
               author: row.author,
               isbn13: row.isbn13 ?? found.isbn13,
@@ -83,11 +86,13 @@ export function registerImportRoutes(app: FastifyInstance, repo: LibraryReposito
 
     return {
       summary,
-      library: await repo.getLibrary(parsed.data.userId),
+      library: await repo.getLibrary(authUserId),
     };
   });
 
   app.post('/api/imports/kindle', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = importKindleSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Envie o conteúdo do My Clippings.txt.' });
@@ -102,7 +107,7 @@ export function registerImportRoutes(app: FastifyInstance, repo: LibraryReposito
     let notesAdded = 0;
 
     for (const group of groups) {
-      const ub = await repo.addBook(parsed.data.userId, {
+      const ub = await repo.addBook(authUserId, {
         title: group.title,
         author: group.author,
         format: 'ebook',
@@ -117,26 +122,27 @@ export function registerImportRoutes(app: FastifyInstance, repo: LibraryReposito
           content: clip.text,
           page: clip.page,
           isQuote: true,
-        });
+        }, authUserId);
         notesAdded += 1;
       }
     }
 
     return {
       summary: { booksTouched, notesAdded, groupsCount: groups.length },
-      library: await repo.getLibrary(parsed.data.userId),
+      library: await repo.getLibrary(authUserId),
     };
   });
 
-  app.get<{ Querystring: { userId?: string } }>(
-    '/api/integrations/hardcover',
-    async (request) => {
-      const conn = await repo.getHardcoverConnection(request.query.userId);
-      return conn.status;
-    },
-  );
+  app.get('/api/integrations/hardcover', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
+    const conn = await repo.getHardcoverConnection(authUserId);
+    return conn.status;
+  });
 
   app.post('/api/integrations/hardcover/connect', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = hardcoverConnectSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Informe seu token pessoal do Hardcover.' });
@@ -145,7 +151,7 @@ export function registerImportRoutes(app: FastifyInstance, repo: LibraryReposito
     try {
       const me = await verifyHardcoverToken(parsed.data.token);
       const encrypted = encryptSecret(parsed.data.token.trim());
-      await repo.saveHardcoverConnection(parsed.data.userId, encrypted);
+      await repo.saveHardcoverConnection(authUserId, encrypted);
       return { connected: true, username: me.username };
     } catch (err) {
       return reply.status(400).send({
@@ -154,37 +160,39 @@ export function registerImportRoutes(app: FastifyInstance, repo: LibraryReposito
     }
   });
 
-  app.post<{ Body: { userId?: string } }>(
-    '/api/integrations/hardcover/sync',
-    async (request, reply) => {
-      const userId = request.body?.userId;
-      const conn = await repo.getHardcoverConnection(userId);
-      if (!conn.encryptedToken) {
-        return reply.status(400).send({ error: 'Hardcover ainda não está conectado.' });
-      }
+  app.post('/api/integrations/hardcover/sync', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
+    const conn = await repo.getHardcoverConnection(authUserId);
+    if (!conn.encryptedToken) {
+      return reply.status(400).send({ error: 'Hardcover ainda não está conectado.' });
+    }
 
-      try {
-        const token = decryptSecret(conn.encryptedToken);
-        const rows = await fetchHardcoverBooks(token);
-        const summary = await repo.importCsvRows(userId, 'generic', 'hardcover-graphql', rows);
-        await repo.markHardcoverSynced(userId);
-        return {
-          summary,
-          library: await repo.getLibrary(userId),
-        };
-      } catch (err) {
-        return reply.status(502).send({
-          error: err instanceof Error ? err.message : 'Falha ao sincronizar com o Hardcover.',
-        });
-      }
-    },
-  );
+    try {
+      const token = decryptSecret(conn.encryptedToken);
+      const rows = await fetchHardcoverBooks(token);
+      const summary = await repo.importCsvRows(authUserId, 'generic', 'hardcover-graphql', rows);
+      await repo.markHardcoverSynced(authUserId);
+      return {
+        summary,
+        library: await repo.getLibrary(authUserId),
+      };
+    } catch (err) {
+      return reply.status(502).send({
+        error: err instanceof Error ? err.message : 'Falha ao sincronizar com o Hardcover.',
+      });
+    }
+  });
 
-  app.get<{ Querystring: { format?: string; userId?: string } }>(
+  app.get<{ Querystring: { format?: string; token?: string } }>(
     '/api/imports/export',
     async (request, reply) => {
+      const authUserId = getAuthenticatedUserId(request, true);
+      if (!authUserId) {
+        return reply.status(401).send({ error: 'Faça login para exportar sua biblioteca.' });
+      }
       const format = request.query.format === 'json' ? 'json' : 'csv';
-      const library = await repo.getLibrary(request.query.userId);
+      const library = await repo.getLibrary(authUserId);
       const dateStamp = new Date().toISOString().slice(0, 10);
 
       if (format === 'json') {

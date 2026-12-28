@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { requireAuth } from '../lib/requestAuth';
 import type { LibraryRepository } from '../repositories/types';
 
 const statusSchema = z.enum(['want_to_read', 'reading', 'read', 'dnf']);
@@ -62,57 +63,76 @@ const createBuddyReadSchema = z.object({
 });
 
 export function registerLibraryRoutes(app: FastifyInstance, repo: LibraryRepository) {
-  app.get<{ Querystring: { userId?: string } }>('/api/library', async (request) => {
-    return repo.getLibrary(request.query.userId);
+  app.get('/api/library', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
+    return repo.getLibrary(authUserId);
   });
 
   app.post('/api/library/books', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = addBookSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Dados do livro inválidos', details: parsed.error.flatten() });
     }
-    const created = await repo.addBook(parsed.data.userId, parsed.data);
+    const created = await repo.addBook(authUserId, parsed.data);
     return reply.status(201).send(created);
   });
 
   app.patch<{ Params: { id: string } }>('/api/library/books/:id', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = updateBookSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Atualização inválida', details: parsed.error.flatten() });
     }
-    const updated = await repo.updateUserBook(request.params.id, parsed.data);
-    if (!updated) return reply.status(404).send({ error: 'Livro não encontrado na estante.' });
+    const updated = await repo.updateUserBook(request.params.id, parsed.data, authUserId);
+    if (!updated) return reply.status(404).send({ error: 'Livro não encontrado na sua estante.' });
     return updated;
   });
 
   app.delete<{ Params: { id: string } }>('/api/library/books/:id', async (request, reply) => {
-    const ok = await repo.deleteUserBook(request.params.id);
-    if (!ok) return reply.status(404).send({ error: 'Livro não encontrado na estante.' });
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
+    const ok = await repo.deleteUserBook(request.params.id, authUserId);
+    if (!ok) return reply.status(404).send({ error: 'Livro não encontrado na sua estante.' });
     return { deleted: true };
   });
 
   app.post<{ Params: { id: string } }>('/api/library/books/:id/notes', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = addNoteSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Nota inválida', details: parsed.error.flatten() });
     }
-    const created = await repo.addNote(request.params.id, parsed.data);
-    if (!created) return reply.status(404).send({ error: 'Livro não encontrado na estante.' });
+    const created = await repo.addNote(request.params.id, parsed.data, authUserId);
+    if (!created) return reply.status(404).send({ error: 'Livro não encontrado na sua estante.' });
     return reply.status(201).send(created);
   });
 
   app.delete<{ Params: { noteId: string } }>('/api/library/notes/:noteId', async (request, reply) => {
-    const ok = await repo.deleteNote(request.params.noteId);
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
+    const ok = await repo.deleteNote(request.params.noteId, authUserId);
     if (!ok) return reply.status(404).send({ error: 'Nota não encontrada.' });
     return { deleted: true };
   });
 
   app.post('/api/buddy-reads', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = createBuddyReadSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Dados inválidos', details: parsed.error.flatten() });
     }
-    const created = await repo.createBuddyRead(parsed.data.bookId, parsed.data.memberUserIds);
+    const memberSet = new Set(parsed.data.memberUserIds);
+    memberSet.add(authUserId);
+    if (memberSet.size < 2) {
+      return reply.status(400).send({ error: 'Escolha ao menos outro leitor para ler junto.' });
+    }
+    const created = await repo.createBuddyRead(parsed.data.bookId, Array.from(memberSet));
     if (!created) return reply.status(404).send({ error: 'Livro não encontrado.' });
     return reply.status(201).send(created);
   });

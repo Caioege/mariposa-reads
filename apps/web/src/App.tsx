@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Maximize2, Minimize2, Moon, Smartphone, Sun } from './components/icons';
-import { INITIAL_BUDDY_READ, INITIAL_USER_BOOKS, USER_PROFILE } from '@mariposa/shared';
+import { HeartHandshake, X } from './components/icons';
 import type {
   AddBookPayload,
-  ApiHealth,
   BuddyRead,
   CustomShelf,
   LibraryResponse,
@@ -18,13 +16,13 @@ import {
   createShelf,
   deleteShelf,
   deleteUserBook,
-  getHealth,
   getLibrary,
   getMe,
   getStoredToken,
   listUsers,
   logReadingSession,
   reorderShelves,
+  setStoredToken,
   toggleBookInShelf,
   updateShelf,
   updateUserBook,
@@ -37,88 +35,86 @@ import { FeedTab } from './components/FeedTab';
 import { ExploreTab } from './components/ExploreTab';
 import { ProfileShelfTab } from './components/ProfileShelfTab';
 import { MoreTab } from './components/MoreTab';
+import { BrandSystemTab } from './components/BrandSystemTab';
+import { BrandMark } from './components/BrandLogo';
+import { WelcomeAuthScreen } from './components/WelcomeAuthScreen';
 import { BookProfileSheet } from './components/BookProfileSheet';
 import { ShareCardStudio } from './components/ShareCardStudio';
 import { ReadingTimerSheet } from './components/ReadingTimerSheet';
 import { StatsRetrospectiveSheet } from './components/StatsRetrospectiveSheet';
-import { AuthSheet } from './components/AuthSheet';
 import { EditProfileSheet } from './components/EditProfileSheet';
 import { ShelfEditorSheet } from './components/ShelfEditorSheet';
-
-const FALLBACK_USER: UserProfile = {
-  id: 'u-caio',
-  name: USER_PROFILE.name,
-  handle: USER_PROFILE.handle,
-  bio: USER_PROFILE.bio,
-  initials: 'C',
-  accentColor: '#F2A93B',
-  yearlyGoal: USER_PROFILE.yearlyGoal,
-  shelfTheme: 'walnut',
-  streakDays: USER_PROFILE.streakDays,
-};
 
 function readInitialQueryParams() {
   if (typeof window === 'undefined') {
     return {
       tab: 'home' as AppTab,
-      moreSection: 'import' as 'import' | 'brand',
-      theme: 'dark' as 'dark' | 'light',
-      studio: false,
+      moreSection: 'account' as 'account' | 'import',
+      theme: null as 'dark' | 'light' | null,
+      devBrand: false,
       bare: false,
     };
   }
   const params = new URLSearchParams(window.location.search);
   const rawTab = params.get('tab');
   let tab: AppTab = 'home';
-  let moreSection: 'import' | 'brand' = 'import';
+  let moreSection: 'account' | 'import' = 'account';
   if (rawTab === 'feed') tab = 'feed';
   else if (rawTab === 'explore' || rawTab === 'search') tab = 'explore';
   else if (rawTab === 'shelf') tab = 'shelf';
-  else if (rawTab === 'brand') {
-    tab = 'more';
-    moreSection = 'brand';
-  } else if (rawTab === 'import' || rawTab === 'more') {
+  else if (rawTab === 'import') {
     tab = 'more';
     moreSection = 'import';
+  } else if (rawTab === 'more' || rawTab === 'account') {
+    tab = 'more';
+    moreSection = 'account';
   }
 
+  const rawTheme = params.get('theme');
   return {
     tab,
     moreSection,
-    theme: params.get('theme') === 'light' ? ('light' as const) : ('dark' as const),
-    studio: params.get('studio') === '1',
+    theme: rawTheme === 'light' ? ('light' as const) : rawTheme === 'dark' ? ('dark' as const) : null,
+    devBrand: params.get('dev') === 'brand',
     bare: params.get('bare') === '1',
   };
 }
 
+function readInitialTheme(queryTheme: 'dark' | 'light' | null): 'dark' | 'light' {
+  if (queryTheme) return queryTheme;
+  try {
+    const saved = window.localStorage.getItem('mariposa_theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignora
+  }
+  return 'dark';
+}
+
 export const App: React.FC = () => {
   const initialParams = readInitialQueryParams();
-  const [theme, setTheme] = useState<'dark' | 'light'>(initialParams.theme);
-  const [framed, setFramed] = useState(true);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => readInitialTheme(initialParams.theme));
   const [activeTab, setActiveTab] = useState<AppTab>(initialParams.tab);
+  const [moreSection, setMoreSection] = useState<'account' | 'import'>(initialParams.moreSection);
 
-  const [health, setHealth] = useState<ApiHealth | null>(null);
-  const [users, setUsers] = useState<UserProfile[]>([FALLBACK_USER]);
-  const [currentUser, setCurrentUser] = useState<UserProfile>(FALLBACK_USER);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [books, setBooks] = useState<UserBook[]>(INITIAL_USER_BOOKS);
+  const [authStatus, setAuthStatus] = useState<'checking' | 'guest' | 'authenticated'>('checking');
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [books, setBooks] = useState<UserBook[]>([]);
   const [shelves, setShelves] = useState<CustomShelf[]>([]);
-  const [buddyReads, setBuddyReads] = useState<BuddyRead[]>([INITIAL_BUDDY_READ]);
+  const [buddyReads, setBuddyReads] = useState<BuddyRead[]>([]);
 
   // Unified full book profile modal (by bookId / isbn)
   const [activeBookId, setActiveBookId] = useState<string | null>(null);
   const [timerBook, setTimerBook] = useState<UserBook | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [shelfEditorOpen, setShelfEditorOpen] = useState(false);
   const [editingShelf, setEditingShelf] = useState<CustomShelf | null>(null);
-  const [cardStudioBookId, setCardStudioBookId] = useState<string | undefined>(
-    initialParams.studio ? INITIAL_USER_BOOKS[0]?.id : undefined,
-  );
-  const [cardStudioOpen, setCardStudioOpen] = useState(initialParams.studio);
+  const [buddyInviteBookId, setBuddyInviteBookId] = useState<string | null>(null);
+  const [cardStudioBookId, setCardStudioBookId] = useState<string | undefined>(undefined);
+  const [cardStudioOpen, setCardStudioOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const isBare = initialParams.bare;
 
   const applyLibrary = useCallback((lib: LibraryResponse) => {
     setCurrentUser(lib.user);
@@ -127,53 +123,51 @@ export const App: React.FC = () => {
     setBuddyReads(lib.buddyReads ?? []);
   }, []);
 
-  const refreshLibrary = useCallback(
-    async (userId?: string) => {
-      try {
-        const lib = await getLibrary(userId);
-        applyLibrary(lib);
-      } catch {
-        // Fallback offline
-      }
-    },
-    [applyLibrary],
-  );
+  const refreshLibrary = useCallback(async () => {
+    try {
+      const lib = await getLibrary();
+      applyLibrary(lib);
+    } catch {
+      // ignora em caso de erro temporário de rede
+    }
+  }, [applyLibrary]);
 
-  useEffect(() => {
-    let active = true;
-    const init = async () => {
-      try {
-        const [h, uList] = await Promise.all([getHealth(), listUsers()]);
-        if (!active) return;
-        setHealth(h);
-        if (uList.length > 0) setUsers(uList);
-
-        let initialUserId: string | undefined;
-        if (getStoredToken()) {
-          try {
-            const me = await getMe();
-            if (!active) return;
-            initialUserId = me.id;
-            setIsAuthenticated(true);
-          } catch {
-            // token antigo/inválido
-          }
-        }
-        const lib = await getLibrary(initialUserId);
-        if (!active) return;
-        applyLibrary(lib);
-      } catch {
-        // Continua com dados locais
-      }
-    };
-    init();
-    return () => {
-      active = false;
-    };
+  const loadAuthenticatedSession = useCallback(async () => {
+    const [uList, lib] = await Promise.all([listUsers(), getLibrary()]);
+    setUsers(uList);
+    applyLibrary(lib);
+    setAuthStatus('authenticated');
   }, [applyLibrary]);
 
   useEffect(() => {
+    let active = true;
+    const bootstrap = async () => {
+      if (!getStoredToken()) {
+        if (active) setAuthStatus('guest');
+        return;
+      }
+      try {
+        await getMe();
+        if (!active) return;
+        await loadAuthenticatedSession();
+      } catch {
+        setStoredToken(null);
+        if (active) setAuthStatus('guest');
+      }
+    };
+    bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [loadAuthenticatedSession]);
+
+  useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    try {
+      window.localStorage.setItem('mariposa_theme', theme);
+    } catch {
+      // ignora
+    }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute('content', theme === 'dark' ? '#0F0D14' : '#FAF6EE');
@@ -181,33 +175,46 @@ export const App: React.FC = () => {
   }, [theme]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-shelf', currentUser.shelfTheme || 'walnut');
-  }, [currentUser.shelfTheme]);
+    document.documentElement.setAttribute('data-shelf', currentUser?.shelfTheme || 'walnut');
+  }, [currentUser?.shelfTheme]);
 
   useEffect(() => {
     if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), 2600);
+    const id = window.setTimeout(() => setToast(null), 2800);
     return () => window.clearTimeout(id);
   }, [toast]);
 
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
-  const handleSwitchUser = async (userId: string) => {
-    await refreshLibrary(userId);
-    const target = users.find((u) => u.id === userId);
-    if (target) setToast(`Perfil ativo: ${target.name} (${target.handle})`);
+  const handleLogout = () => {
+    setStoredToken(null);
+    setCurrentUser(null);
+    setBooks([]);
+    setShelves([]);
+    setBuddyReads([]);
+    setUsers([]);
+    setActiveBookId(null);
+    setCardStudioOpen(false);
+    setActiveTab('home');
+    setAuthStatus('guest');
+  };
+
+  const handleAuthenticated = async (user: UserProfile) => {
+    setCurrentUser(user);
+    await loadAuthenticatedSession();
+    setToast(`Bem-vindo ao Mariposa, ${user.name}!`);
   };
 
   const handleAddBook = async (payload: AddBookPayload) => {
-    const created = await addBookToLibrary({ ...payload, userId: currentUser.id });
+    const created = await addBookToLibrary(payload);
     setToast(`“${created.book.title}” adicionado à estante!`);
-    await refreshLibrary(currentUser.id);
+    await refreshLibrary();
   };
 
   const handlePatchBook = async (userBookId: string, patch: UpdateUserBookPayload) => {
     try {
       await updateUserBook(userBookId, patch);
-      await refreshLibrary(currentUser.id);
+      await refreshLibrary();
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Erro ao salvar alteração.');
     }
@@ -229,7 +236,7 @@ export const App: React.FC = () => {
   ) => {
     try {
       await addReadingNote(userBookId, payload);
-      await refreshLibrary(currentUser.id);
+      await refreshLibrary();
       setToast(
         payload.spoilerPage
           ? `Nota selada até pág. ${payload.spoilerPage}!`
@@ -267,7 +274,6 @@ export const App: React.FC = () => {
     try {
       if (payload.id) {
         await updateShelf(payload.id, {
-          userId: currentUser.id,
           name: payload.name,
           description: payload.description ?? null,
           isPublic: payload.isPublic,
@@ -276,7 +282,6 @@ export const App: React.FC = () => {
         setToast(`Prateleira “${payload.name}” atualizada!`);
       } else {
         await createShelf({
-          userId: currentUser.id,
           name: payload.name,
           description: payload.description,
           isPublic: payload.isPublic,
@@ -284,13 +289,14 @@ export const App: React.FC = () => {
         });
         setToast(`Prateleira “${payload.name}” criada!`);
       }
-      await refreshLibrary(currentUser.id);
+      await refreshLibrary();
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Erro ao salvar prateleira.');
     }
   };
 
   const handleReorderShelves = async (shelfIds: string[]) => {
+    if (!currentUser) return;
     try {
       const updated = await reorderShelves(currentUser.id, shelfIds);
       setShelves(updated);
@@ -302,8 +308,8 @@ export const App: React.FC = () => {
 
   const handleDeleteShelf = async (shelfId: string) => {
     try {
-      await deleteShelf(shelfId, currentUser.id);
-      await refreshLibrary(currentUser.id);
+      await deleteShelf(shelfId);
+      await refreshLibrary();
       setToast('Prateleira removida.');
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Erro ao remover prateleira.');
@@ -313,24 +319,28 @@ export const App: React.FC = () => {
   const handleToggleShelf = async (shelfId: string, userBookId: string) => {
     try {
       await toggleBookInShelf(shelfId, userBookId);
-      await refreshLibrary(currentUser.id);
+      await refreshLibrary();
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Erro ao atualizar prateleira.');
     }
   };
 
   const handleStartBuddyRead = async (bookId: string) => {
-    if (users.length < 2) {
-      setToast('Crie uma segunda conta (parceiro) para ler a dois!');
+    const others = users.filter((u) => u.id !== currentUser?.id);
+    if (others.length === 0) {
+      setToast('Convide alguém para criar conta no Mariposa e ler junto com você!');
       return;
     }
+    setActiveBookId(null);
+    setBuddyInviteBookId(bookId);
+  };
+
+  const handleConfirmBuddyRead = async (partnerUserId: string) => {
+    if (!buddyInviteBookId || !currentUser) return;
     try {
-      await createBuddyRead(
-        bookId,
-        users.slice(0, 2).map((u) => u.id),
-      );
-      await refreshLibrary(currentUser.id);
-      setActiveBookId(null);
+      await createBuddyRead(buddyInviteBookId, [currentUser.id, partnerUserId]);
+      await refreshLibrary();
+      setBuddyInviteBookId(null);
       setActiveTab('home');
       setToast('Leitura a Dois ativada! Progresso sincronizado.');
     } catch (err) {
@@ -346,8 +356,8 @@ export const App: React.FC = () => {
     note?: string;
   }) => {
     try {
-      await logReadingSession({ ...payload, userId: currentUser.id });
-      await refreshLibrary(currentUser.id);
+      await logReadingSession(payload);
+      await refreshLibrary();
       setToast(`Sessão de ${payload.durationMinutes} min salva no diário!`);
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Erro ao salvar sessão.');
@@ -357,6 +367,7 @@ export const App: React.FC = () => {
   const handleSaveProfile = async (
     patch: Partial<Pick<UserProfile, 'name' | 'bio' | 'yearlyGoal' | 'shelfTheme'>>,
   ) => {
+    if (!currentUser) return;
     try {
       const updated = await updateUserProfile(currentUser.id, patch);
       setCurrentUser(updated);
@@ -367,205 +378,287 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleUpdateShelfTheme = async (shelfTheme: UserProfile['shelfTheme']) => {
+    await handleSaveProfile({ shelfTheme });
+  };
+
   const openCardStudio = (userBookId?: string) => {
+    if (books.length === 0) {
+      setToast('Adicione um livro na estante primeiro para criar um Card.');
+      return;
+    }
     setActiveBookId(null);
     setCardStudioBookId(userBookId ?? books[0]?.id);
     setCardStudioOpen(true);
   };
 
-  return (
-    <div className={`desktop-stage ${isBare ? 'bare' : ''}`}>
-      {!isBare && (
-        <div className={`stage-toolbar ${framed ? '' : 'expanded'}`}>
-          <div className="stage-toolbar-group">
-            <Smartphone size={14} color="var(--accent-amber)" />
-            <span>
-              <strong>Mariposa</strong> — {health?.storage === 'mysql' ? 'MySQL 8.0' : 'Full-Stack API'}
-            </span>
-          </div>
-          <div className="stage-toolbar-group">
-            <button type="button" className="stage-pill-btn" onClick={toggleTheme}>
-              {theme === 'dark' ? <Sun size={12} /> : <Moon size={12} />}
-              {theme === 'dark' ? 'Papel' : 'Meia-Noite'}
-            </button>
-            <button
-              type="button"
-              className="stage-pill-btn"
-              onClick={() => setFramed((v) => !v)}
-            >
-              {framed ? <Maximize2 size={12} /> : <Minimize2 size={12} />}
-              {framed ? 'Expandir' : 'Celular'}
-            </button>
-          </div>
-        </div>
-      )}
+  const otherReaders = users.filter((u) => u.id !== currentUser?.id);
 
-      <div className={`app-frame ${isBare ? 'bare' : framed ? 'framed' : 'expanded'}`}>
+  // Rota oculta de desenvolvedor (?dev=brand)
+  if (initialParams.devBrand) {
+    return (
+      <div className={`desktop-stage ${initialParams.bare ? 'bare' : ''}`}>
+        <div className={`app-frame ${initialParams.bare ? 'bare' : 'framed'}`}>
+          {toast && <div className="toast-banner">{toast}</div>}
+          <main className="app-scroll">
+            <BrandSystemTab
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              onToast={(msg) => setToast(msg)}
+            />
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`desktop-stage ${initialParams.bare ? 'bare' : ''}`}>
+      <div className={`app-frame ${initialParams.bare ? 'bare' : 'framed'}`}>
         {toast && <div className="toast-banner">{toast}</div>}
 
-        <main className="app-scroll">
-          {activeTab === 'home' && (
-            <HomeTab
+        {authStatus === 'checking' && (
+          <div className="welcome-loading">
+            <BrandMark size={48} variant={theme} />
+            <span className="serif" style={{ fontSize: 18, color: 'var(--text-secondary)' }}>
+              Acendendo o abajur…
+            </span>
+          </div>
+        )}
+
+        {authStatus === 'guest' && (
+          <main className="app-scroll" style={{ paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}>
+            <WelcomeAuthScreen
               theme={theme}
               onToggleTheme={toggleTheme}
-              user={currentUser}
-              users={users}
-              onSwitchUser={handleSwitchUser}
-              health={health}
-              books={books}
-              buddyReads={buddyReads}
-              onSelectBook={(item) => setActiveBookId(item.bookId)}
-              onQuickProgress={handleQuickProgress}
-              onOpenTimer={(item) => setTimerBook(item)}
-              onOpenStats={() => setStatsOpen(true)}
-              onOpenAuth={() => setAuthOpen(true)}
-              onOpenSearch={() => setActiveTab('explore')}
-              onGoToShelf={() => setActiveTab('shelf')}
+              onAuthenticated={handleAuthenticated}
             />
-          )}
-
-          {activeTab === 'feed' && (
-            <FeedTab
-              user={currentUser}
-              onOpenBook={(bookId) => setActiveBookId(bookId)}
-              onToast={(msg) => setToast(msg)}
-            />
-          )}
-
-          {activeTab === 'explore' && (
-            <ExploreTab
-              onOpenBook={(bookId) => setActiveBookId(bookId)}
-              onQuickAdd={handleAddBook}
-              onToast={(msg) => setToast(msg)}
-            />
-          )}
-
-          {activeTab === 'shelf' && (
-            <ProfileShelfTab
-              user={currentUser}
-              books={books}
-              shelves={shelves}
-              onSelectBook={(item) => setActiveBookId(item.bookId)}
-              onOpenCardStudio={openCardStudio}
-              onOpenSearch={() => setActiveTab('explore')}
-              onOpenEditProfile={() => setEditProfileOpen(true)}
-              onOpenStats={() => setStatsOpen(true)}
-              onOpenNewShelf={() => {
-                setEditingShelf(null);
-                setShelfEditorOpen(true);
-              }}
-              onEditShelf={(shelf) => {
-                setEditingShelf(shelf);
-                setShelfEditorOpen(true);
-              }}
-              onReorderShelves={handleReorderShelves}
-            />
-          )}
-
-          {activeTab === 'more' && (
-            <MoreTab
-              initialSection={initialParams.moreSection}
-              theme={theme}
-              onToggleTheme={toggleTheme}
-              userId={currentUser.id}
-              onLibraryReplaced={(lib) => {
-                applyLibrary(lib);
-                setActiveTab('shelf');
-              }}
-              onToast={(msg) => setToast(msg)}
-            />
-          )}
-        </main>
-
-        <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
-
-        {activeBookId && (
-          <BookProfileSheet
-            bookId={activeBookId}
-            currentUser={currentUser}
-            shelves={shelves}
-            onClose={() => setActiveBookId(null)}
-            onAddBook={handleAddBook}
-            onPatch={handlePatchBook}
-            onAddNote={handleAddNote}
-            onToggleShelf={handleToggleShelf}
-            onStartBuddyRead={handleStartBuddyRead}
-            onOpenTimer={(item) => {
-              setActiveBookId(null);
-              setTimerBook(item);
-            }}
-            onDelete={handleDeleteBook}
-            onCreateCard={(item) => openCardStudio(item.id)}
-            onToast={(msg) => setToast(msg)}
-          />
+          </main>
         )}
 
-        {timerBook && (
-          <ReadingTimerSheet
-            item={timerBook}
-            onClose={() => setTimerBook(null)}
-            onSaveSession={handleSaveSession}
-          />
-        )}
+        {authStatus === 'authenticated' && currentUser && (
+          <>
+            <main className="app-scroll">
+              {activeTab === 'home' && (
+                <HomeTab
+                  theme={theme}
+                  onToggleTheme={toggleTheme}
+                  user={currentUser}
+                  books={books}
+                  buddyReads={buddyReads}
+                  onSelectBook={(item) => setActiveBookId(item.bookId)}
+                  onQuickProgress={handleQuickProgress}
+                  onOpenTimer={(item) => setTimerBook(item)}
+                  onOpenStats={() => setStatsOpen(true)}
+                  onOpenAccount={() => {
+                    setMoreSection('account');
+                    setActiveTab('more');
+                  }}
+                  onOpenSearch={() => setActiveTab('explore')}
+                  onGoToImport={() => {
+                    setMoreSection('import');
+                    setActiveTab('more');
+                  }}
+                  onGoToShelf={() => setActiveTab('shelf')}
+                />
+              )}
 
-        {statsOpen && (
-          <StatsRetrospectiveSheet
-            user={currentUser}
-            onClose={() => setStatsOpen(false)}
-            onToast={(msg) => setToast(msg)}
-          />
-        )}
+              {activeTab === 'feed' && (
+                <FeedTab
+                  user={currentUser}
+                  onOpenBook={(bookId) => setActiveBookId(bookId)}
+                  onToast={(msg) => setToast(msg)}
+                />
+              )}
 
-        {authOpen && (
-          <AuthSheet
-            currentUser={currentUser}
-            users={users}
-            isAuthenticated={isAuthenticated}
-            onAuthenticated={async (user) => {
-              setIsAuthenticated(true);
-              const uList = await listUsers();
-              setUsers(uList);
-              await refreshLibrary(user.id);
-            }}
-            onSwitchUser={handleSwitchUser}
-            onLogout={() => {
-              setIsAuthenticated(false);
-              setToast('Sessão encerrada.');
-            }}
-            onClose={() => setAuthOpen(false)}
-            onToast={(msg) => setToast(msg)}
-          />
-        )}
+              {activeTab === 'explore' && (
+                <ExploreTab
+                  onOpenBook={(bookId) => setActiveBookId(bookId)}
+                  onQuickAdd={handleAddBook}
+                  onToast={(msg) => setToast(msg)}
+                />
+              )}
 
-        {editProfileOpen && (
-          <EditProfileSheet
-            user={currentUser}
-            onSave={handleSaveProfile}
-            onClose={() => setEditProfileOpen(false)}
-          />
-        )}
+              {activeTab === 'shelf' && (
+                <ProfileShelfTab
+                  user={currentUser}
+                  books={books}
+                  shelves={shelves}
+                  onSelectBook={(item) => setActiveBookId(item.bookId)}
+                  onOpenCardStudio={openCardStudio}
+                  onOpenSearch={() => setActiveTab('explore')}
+                  onOpenEditProfile={() => setEditProfileOpen(true)}
+                  onOpenStats={() => setStatsOpen(true)}
+                  onOpenNewShelf={() => {
+                    setEditingShelf(null);
+                    setShelfEditorOpen(true);
+                  }}
+                  onEditShelf={(shelf) => {
+                    setEditingShelf(shelf);
+                    setShelfEditorOpen(true);
+                  }}
+                  onReorderShelves={handleReorderShelves}
+                />
+              )}
 
-        {shelfEditorOpen && (
-          <ShelfEditorSheet
-            shelf={editingShelf}
-            books={books}
-            onSave={handleSaveShelf}
-            onDelete={handleDeleteShelf}
-            onClose={() => {
-              setShelfEditorOpen(false);
-              setEditingShelf(null);
-            }}
-          />
-        )}
+              {activeTab === 'more' && (
+                <MoreTab
+                  key={moreSection}
+                  initialSection={moreSection}
+                  theme={theme}
+                  onToggleTheme={toggleTheme}
+                  user={currentUser}
+                  onLibraryReplaced={(lib) => {
+                    applyLibrary(lib);
+                    setActiveTab('shelf');
+                  }}
+                  onOpenEditProfile={() => setEditProfileOpen(true)}
+                  onOpenStats={() => setStatsOpen(true)}
+                  onUpdateShelfTheme={handleUpdateShelfTheme}
+                  onLogout={handleLogout}
+                  onToast={(msg) => setToast(msg)}
+                />
+              )}
+            </main>
 
-        {cardStudioOpen && (
-          <ShareCardStudio
-            books={books}
-            handle={currentUser.handle}
-            initialBookId={cardStudioBookId}
-            onClose={() => setCardStudioOpen(false)}
-            onToast={(msg) => setToast(msg)}
-          />
+            <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+
+            {activeBookId && (
+              <BookProfileSheet
+                bookId={activeBookId}
+                currentUser={currentUser}
+                shelves={shelves}
+                onClose={() => setActiveBookId(null)}
+                onAddBook={handleAddBook}
+                onPatch={handlePatchBook}
+                onAddNote={handleAddNote}
+                onToggleShelf={handleToggleShelf}
+                onStartBuddyRead={handleStartBuddyRead}
+                onOpenTimer={(item) => {
+                  setActiveBookId(null);
+                  setTimerBook(item);
+                }}
+                onDelete={handleDeleteBook}
+                onCreateCard={(item) => openCardStudio(item.id)}
+                onToast={(msg) => setToast(msg)}
+              />
+            )}
+
+            {buddyInviteBookId && (
+              <div className="sheet-overlay" onClick={() => setBuddyInviteBookId(null)}>
+                <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+                  <div className="sheet-handle" />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <HeartHandshake size={18} color="var(--accent-iris)" />
+                      <h2 className="serif" style={{ margin: 0, fontSize: 19 }}>
+                        Ler a Dois
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => setBuddyInviteBookId(null)}
+                      aria-label="Fechar"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                    Escolha com quem você quer acompanhar esse livro sem spoilers:
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {otherReaders.map((reader) => (
+                      <button
+                        key={reader.id}
+                        type="button"
+                        className="surface-card"
+                        onClick={() => handleConfirmBuddyRead(reader.id)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          padding: '10px 12px',
+                          textAlign: 'left',
+                          width: '100%',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: '50%',
+                            background: reader.accentColor || '#9B7EDE',
+                            color: '#FFFFFF',
+                            fontWeight: 700,
+                            fontSize: 13,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {reader.initials}
+                        </span>
+                        <span style={{ flex: 1 }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 700 }}>{reader.name}</div>
+                          <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                            {reader.handle}
+                          </div>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {timerBook && (
+              <ReadingTimerSheet
+                item={timerBook}
+                onClose={() => setTimerBook(null)}
+                onSaveSession={handleSaveSession}
+              />
+            )}
+
+            {statsOpen && (
+              <StatsRetrospectiveSheet
+                user={currentUser}
+                onClose={() => setStatsOpen(false)}
+                onToast={(msg) => setToast(msg)}
+              />
+            )}
+
+            {editProfileOpen && (
+              <EditProfileSheet
+                user={currentUser}
+                onSave={handleSaveProfile}
+                onClose={() => setEditProfileOpen(false)}
+              />
+            )}
+
+            {shelfEditorOpen && (
+              <ShelfEditorSheet
+                shelf={editingShelf}
+                books={books}
+                onSave={handleSaveShelf}
+                onDelete={handleDeleteShelf}
+                onClose={() => {
+                  setShelfEditorOpen(false);
+                  setEditingShelf(null);
+                }}
+              />
+            )}
+
+            {cardStudioOpen && (
+              <ShareCardStudio
+                books={books}
+                handle={currentUser.handle}
+                initialBookId={cardStudioBookId}
+                onClose={() => setCardStudioOpen(false)}
+                onToast={(msg) => setToast(msg)}
+              />
+            )}
+          </>
         )}
       </div>
     </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LogOut, ShieldCheck, UserCheck, X } from './icons';
+import { LogOut, ShieldCheck, X } from './icons';
 import type { OAuthProvidersConfig, UserProfile } from '@mariposa/shared';
 import {
   getOAuthProviders,
@@ -40,17 +40,15 @@ const AppleIcon: React.FC<{ color: string }> = ({ color }) => (
 
 export const AuthSheet: React.FC<AuthSheetProps> = ({
   currentUser,
-  users,
   isAuthenticated,
   onAuthenticated,
-  onSwitchUser,
   onLogout,
   onClose,
   onToast,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [identifier, setIdentifier] = useState('caio@mariposa.local');
-  const [password, setPassword] = useState('mariposa123');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [email, setEmail] = useState('');
@@ -60,9 +58,9 @@ export const AuthSheet: React.FC<AuthSheetProps> = ({
     google: { enabled: false },
     apple: { enabled: false },
   });
-  const [oauthHint, setOauthHint] = useState<string | null>(null);
 
-  const showApple = isIosDevice();
+  const showGoogle = Boolean(providers.google.enabled && providers.google.clientId);
+  const showApple = Boolean(isIosDevice() && providers.apple.enabled && providers.apple.clientId);
   const isLightTheme =
     typeof document !== 'undefined' &&
     document.documentElement.getAttribute('data-theme') === 'light';
@@ -74,13 +72,7 @@ export const AuthSheet: React.FC<AuthSheetProps> = ({
   }, []);
 
   const handleGoogleLogin = async () => {
-    setOauthHint(null);
-    if (!providers.google.enabled || !providers.google.clientId) {
-      setOauthHint(
-        'Para ativar o login com Google, preencha GOOGLE_CLIENT_ID em apps/api/.env e reinicie a API.',
-      );
-      return;
-    }
+    if (!providers.google.enabled || !providers.google.clientId) return;
 
     setOauthBusy('google');
     try {
@@ -97,13 +89,7 @@ export const AuthSheet: React.FC<AuthSheetProps> = ({
   };
 
   const handleAppleLogin = async () => {
-    setOauthHint(null);
-    if (!providers.apple.enabled || !providers.apple.clientId) {
-      setOauthHint(
-        'Para ativar o Sign in with Apple (iOS), preencha APPLE_CLIENT_ID em apps/api/.env e reinicie a API.',
-      );
-      return;
-    }
+    if (!providers.apple.enabled || !providers.apple.clientId) return;
 
     setOauthBusy('apple');
     try {
@@ -150,7 +136,7 @@ export const AuthSheet: React.FC<AuthSheetProps> = ({
               Conta Mariposa
             </h2>
             <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
-              Google, Apple (no iOS), e-mail ou troca rápida local
+              Entre ou crie sua conta no Mariposa
             </p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar">
@@ -194,92 +180,59 @@ export const AuthSheet: React.FC<AuthSheetProps> = ({
         )}
 
         {/* OAuth Social Buttons */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
-          <button
-            type="button"
-            disabled={oauthBusy !== null}
-            onClick={handleGoogleLogin}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 9,
-              width: '100%',
-              minHeight: 42,
-              borderRadius: 12,
-              border: '1px solid var(--border-strong)',
-              background: '#FFFFFF',
-              color: '#1E1A26',
-              fontSize: 13.5,
-              fontWeight: 600,
-            }}
-          >
-            <GoogleIcon />
-            {oauthBusy === 'google' ? 'Conectando ao Google…' : 'Continuar com Google'}
-          </button>
-
-          {showApple && (
-            <button
-              type="button"
-              disabled={oauthBusy !== null}
-              onClick={handleAppleLogin}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 9,
-                width: '100%',
-                minHeight: 42,
-                borderRadius: 12,
-                border: isLightTheme ? 'none' : '1px solid rgba(255,255,255,0.2)',
-                background: isLightTheme ? '#000000' : '#FFFFFF',
-                color: isLightTheme ? '#FFFFFF' : '#000000',
-                fontSize: 13.5,
-                fontWeight: 600,
-              }}
-            >
-              <AppleIcon color={isLightTheme ? '#FFFFFF' : '#000000'} />
-              {oauthBusy === 'apple' ? 'Conectando à Apple…' : 'Continuar com a Apple'}
-            </button>
-          )}
-
-          {oauthHint && (
-            <div
-              style={{
-                fontSize: 11.5,
-                lineHeight: 1.4,
-                padding: '8px 10px',
-                borderRadius: 10,
-                background: 'var(--accent-amber-soft)',
-                color: 'var(--accent-amber)',
-              }}
-            >
-              {oauthHint}
-            </div>
-          )}
-        </div>
-
-        {/* Quick switch */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>
-            Troca rápida (uso doméstico)
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {users.map((u) => (
+        {(showGoogle || showApple) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+            {showGoogle && (
               <button
-                key={u.id}
                 type="button"
-                className={`chip ${u.id === currentUser.id ? 'active' : ''}`}
-                onClick={async () => {
-                  await onSwitchUser(u.id);
-                  onClose();
+                disabled={oauthBusy !== null}
+                onClick={handleGoogleLogin}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 9,
+                  width: '100%',
+                  minHeight: 42,
+                  borderRadius: 12,
+                  border: '1px solid var(--border-strong)',
+                  background: '#FFFFFF',
+                  color: '#1E1A26',
+                  fontSize: 13.5,
+                  fontWeight: 600,
                 }}
               >
-                <UserCheck size={13} /> {u.name}
+                <GoogleIcon />
+                {oauthBusy === 'google' ? 'Conectando ao Google…' : 'Continuar com Google'}
               </button>
-            ))}
+            )}
+
+            {showApple && (
+              <button
+                type="button"
+                disabled={oauthBusy !== null}
+                onClick={handleAppleLogin}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 9,
+                  width: '100%',
+                  minHeight: 42,
+                  borderRadius: 12,
+                  border: isLightTheme ? 'none' : '1px solid rgba(255,255,255,0.2)',
+                  background: isLightTheme ? '#000000' : '#FFFFFF',
+                  color: isLightTheme ? '#FFFFFF' : '#000000',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                }}
+              >
+                <AppleIcon color={isLightTheme ? '#FFFFFF' : '#000000'} />
+                {oauthBusy === 'apple' ? 'Conectando à Apple…' : 'Continuar com a Apple'}
+              </button>
+            )}
           </div>
-        </div>
+        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>
           <button
@@ -347,11 +300,6 @@ export const AuthSheet: React.FC<AuthSheetProps> = ({
             {loading ? 'Validando…' : mode === 'login' ? 'Entrar com senha' : 'Criar conta'}
           </button>
         </form>
-
-        <p style={{ margin: '10px 0 0', fontSize: 11, color: 'var(--text-muted)', textAlign: 'center' }}>
-          Senha inicial do seed local: <code className="mono">mariposa123</code>
-          {!showApple && ' · Botão Apple aparece automaticamente no iOS (ou ?ios=1)'}
-        </p>
       </div>
     </div>
   );

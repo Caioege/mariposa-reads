@@ -10,12 +10,11 @@ import {
   ChevronRight,
   Target,
   Search,
-  Database,
   Timer,
-  UserCircle2,
   Calendar,
+  Upload,
 } from './icons';
-import type { ApiHealth, BuddyRead, UserBook, UserProfile } from '@mariposa/shared';
+import type { BuddyRead, UserBook, UserProfile } from '@mariposa/shared';
 import { BrandLogo } from './BrandLogo';
 import { BookCover } from './BookCover';
 
@@ -23,17 +22,15 @@ interface HomeTabProps {
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   user: UserProfile;
-  users: UserProfile[];
-  onSwitchUser: (userId: string) => void;
-  health: ApiHealth | null;
   books: UserBook[];
   buddyReads: BuddyRead[];
   onSelectBook: (item: UserBook) => void;
   onQuickProgress: (userBookId: string, deltaPages: number) => void;
   onOpenTimer: (item: UserBook) => void;
   onOpenStats: () => void;
-  onOpenAuth: () => void;
+  onOpenAccount: () => void;
   onOpenSearch: () => void;
+  onGoToImport: () => void;
   onGoToShelf: () => void;
 }
 
@@ -41,28 +38,31 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   theme,
   onToggleTheme,
   user,
-  users,
-  onSwitchUser,
-  health,
   books,
   buddyReads,
   onSelectBook,
   onQuickProgress,
   onOpenTimer,
   onOpenStats,
-  onOpenAuth,
+  onOpenAccount,
   onOpenSearch,
+  onGoToImport,
   onGoToShelf,
 }) => {
+  const currentYear = new Date().getFullYear();
+  const hour = new Date().getHours();
+  const greetingText = hour >= 5 && hour < 12 ? 'Bom dia' : hour >= 12 && hour < 18 ? 'Boa tarde' : 'Boa noite';
+  const isDaytime = hour >= 5 && hour < 18;
+
   const reading = books.filter((b) => b.status === 'reading');
-  const readCount2026 = books.filter(
-    (b) => b.status === 'read' && (b.finishedAt ?? '').startsWith('2026'),
+  const readCountThisYear = books.filter(
+    (b) => b.status === 'read' && (b.finishedAt ?? '').startsWith(String(currentYear)),
   ).length;
   const totalPagesRead = books.reduce(
     (acc, b) => acc + (b.status === 'read' ? b.book.pages : b.currentPage),
     0,
   );
-  const goalPct = Math.min(100, Math.round((readCount2026 / user.yearlyGoal) * 100));
+  const goalPct = Math.min(100, Math.round((readCountThisYear / Math.max(1, user.yearlyGoal)) * 100));
 
   return (
     <div>
@@ -73,19 +73,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             type="button"
             className="icon-btn"
             onClick={onOpenSearch}
-            aria-label="Buscar livro real"
-            title="Buscar livro (BrasilAPI / Google Books)"
+            aria-label="Buscar livro"
+            title="Buscar livro"
           >
             <Search size={17} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onOpenAuth}
-            aria-label="Conta e login"
-            title="Conta / login"
-          >
-            <UserCircle2 size={18} />
           </button>
           <button
             type="button"
@@ -95,50 +86,42 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           >
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onOpenAccount}
+            aria-label="Minha conta"
+            title={user.handle}
+            style={{
+              background: `linear-gradient(145deg, ${user.accentColor || '#F2A93B'}, #6D4FC2)`,
+              color: '#FFFFFF',
+              borderColor: 'transparent',
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+              fontSize: 14,
+            }}
+          >
+            {user.initials}
+          </button>
         </div>
       </header>
-
-      {/* Profile switcher + DB status */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
-          {users.slice(0, 3).map((u) => {
-            const active = u.id === user.id;
-            return (
-              <button
-                key={u.id}
-                type="button"
-                onClick={() => onSwitchUser(u.id)}
-                className={`chip ${active ? 'active' : ''}`}
-                style={{ padding: '4px 10px', fontSize: 11.5 }}
-              >
-                {u.initials} · {u.name}
-              </button>
-            );
-          })}
-        </div>
-
-        {health && (
-          <span
-            className={`tag-badge ${health.storage === 'mysql' ? 'sage' : 'amber'}`}
-            style={{ fontSize: 10 }}
-            title={health.message}
-          >
-            <Database size={10} />
-            {health.storage === 'mysql' ? 'MySQL 8.0' : 'API Demo'}
-          </span>
-        )}
-      </div>
 
       {/* Ambient greeting */}
       <section className="greeting-block">
         <div className="greeting-kicker">
-          <Moon size={12} />
-          Boa noite, {user.name}
+          {isDaytime ? <Sun size={12} /> : <Moon size={12} />}
+          {greetingText}, {user.name}
         </div>
         <h1 className="greeting-title">Só mais um capítulo sob a luz?</h1>
         <p className="greeting-desc">
-          Sequência de <strong style={{ color: 'var(--accent-amber)' }}>{user.streakDays} dias</strong>.
-          Use o cronômetro Modo Abajur ou escaneie o ISBN da contracapa.
+          {books.length === 0 ? (
+            <>Comece adicionando seu primeiro livro ou importando sua estante do Skoob ou Goodreads.</>
+          ) : (
+            <>
+              Sequência de <strong style={{ color: 'var(--accent-amber)' }}>{user.streakDays} dias</strong>.
+              Use o cronômetro Modo Abajur ou escaneie o ISBN da contracapa.
+            </>
+          )}
         </p>
         <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
           <button
@@ -262,9 +245,24 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
         {reading.length === 0 && (
           <div className="surface-card" style={{ textAlign: 'center', padding: 20 }}>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-              Nenhum livro marcado como <strong>Lendo</strong> agora.
+            <p className="serif" style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 600 }}>
+              {books.length === 0 ? 'Comece sua estante' : 'Nenhum livro em leitura agora'}
             </p>
+            <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+              {books.length === 0
+                ? 'Explore o catálogo com capas reais ou traga sua biblioteca do Skoob / Goodreads.'
+                : 'Escolha um livro na fila ou busque uma nova leitura para acompanhar aqui.'}
+            </p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button type="button" className="btn-primary" onClick={onOpenSearch}>
+                <Search size={14} /> Explorar catálogo
+              </button>
+              {books.length === 0 && (
+                <button type="button" className="btn-secondary" onClick={onGoToImport}>
+                  <Upload size={14} /> Importar CSV
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -387,11 +385,11 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         </>
       )}
 
-      {/* Meta 2026 (opens Retrospective) */}
+      {/* Meta do ano (opens Retrospective) */}
       <div className="section-header">
-        <h2 className="section-title">Meta de 2026</h2>
+        <h2 className="section-title">Meta de {currentYear}</h2>
         <span className="tag-badge sage">
-          <Flame size={12} /> No ritmo
+          <Flame size={12} /> {readCountThisYear > 0 ? 'No ritmo' : 'Comece já'}
         </span>
       </div>
 
@@ -419,7 +417,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </div>
             <div>
               <div className="serif" style={{ fontSize: 19, fontWeight: 600, lineHeight: 1 }}>
-                {readCount2026}{' '}
+                {readCountThisYear}{' '}
                 <span style={{ fontSize: 13, color: 'var(--text-muted)', fontFamily: 'var(--font-sans)' }}>
                   de {user.yearlyGoal} livros
                 </span>

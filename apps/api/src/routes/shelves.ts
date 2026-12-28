@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { requireAuth } from '../lib/requestAuth';
 import type { LibraryRepository } from '../repositories/types';
 
 const createShelfSchema = z.object({
@@ -29,11 +30,13 @@ const toggleSchema = z.object({
 
 export function registerShelfRoutes(app: FastifyInstance, repo: LibraryRepository) {
   app.post('/api/shelves', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = createShelfSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Informe um nome para a prateleira.' });
     }
-    const shelf = await repo.createShelf(parsed.data.userId, {
+    const shelf = await repo.createShelf(authUserId, {
       name: parsed.data.name.trim(),
       description: parsed.data.description?.trim(),
       isPublic: parsed.data.isPublic,
@@ -43,20 +46,24 @@ export function registerShelfRoutes(app: FastifyInstance, repo: LibraryRepositor
   });
 
   app.put('/api/shelves/reorder', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = reorderSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Lista de prateleiras inválida.' });
     }
-    const shelves = await repo.reorderShelves(parsed.data.userId, parsed.data.shelfIds);
+    const shelves = await repo.reorderShelves(authUserId, parsed.data.shelfIds);
     return { shelves };
   });
 
   app.patch<{ Params: { id: string } }>('/api/shelves/:id', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = updateShelfSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'Dados da prateleira inválidos.' });
     }
-    const updated = await repo.updateShelf(parsed.data.userId, request.params.id, {
+    const updated = await repo.updateShelf(authUserId, request.params.id, {
       name: parsed.data.name,
       description: parsed.data.description,
       isPublic: parsed.data.isPublic,
@@ -66,21 +73,22 @@ export function registerShelfRoutes(app: FastifyInstance, repo: LibraryRepositor
     return updated;
   });
 
-  app.delete<{ Params: { id: string }; Querystring: { userId?: string } }>(
-    '/api/shelves/:id',
-    async (request, reply) => {
-      const ok = await repo.deleteShelf(request.query.userId, request.params.id);
-      if (!ok) return reply.status(404).send({ error: 'Prateleira não encontrada.' });
-      return { deleted: true };
-    },
-  );
+  app.delete<{ Params: { id: string } }>('/api/shelves/:id', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
+    const ok = await repo.deleteShelf(authUserId, request.params.id);
+    if (!ok) return reply.status(404).send({ error: 'Prateleira não encontrada.' });
+    return { deleted: true };
+  });
 
   app.post<{ Params: { id: string } }>('/api/shelves/:id/toggle', async (request, reply) => {
+    const authUserId = requireAuth(request, reply);
+    if (!authUserId) return;
     const parsed = toggleSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'userBookId obrigatório.' });
     }
-    const shelf = await repo.toggleBookInShelf(request.params.id, parsed.data.userBookId);
+    const shelf = await repo.toggleBookInShelf(request.params.id, parsed.data.userBookId, authUserId);
     if (!shelf) return reply.status(404).send({ error: 'Prateleira não encontrada.' });
     return shelf;
   });

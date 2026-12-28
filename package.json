@@ -14,6 +14,7 @@
     "dev:api": "npm run dev --workspace=@mariposa/api",
     "dev:mobile": "npm --prefix apps/mobile start",
     "build": "npm run build --workspace=@mariposa/api && npm run build --workspace=@mariposa/web",
+    "start": "npm run start --workspace=@mariposa/api",
     "typecheck": "npm run typecheck --workspace=@mariposa/api && npm run typecheck --workspace=@mariposa/web",
     "db:setup": "npm run db:setup --workspace=@mariposa/api",
     "preview": "npm run preview --workspace=@mariposa/web"

@@ -73,9 +73,35 @@ export function getCoverProxyUrl(coverUrl?: string): string | undefined {
   return `/api/books/cover-proxy?url=${encodeURIComponent(coverUrl)}`;
 }
 
+export async function downloadExport(format: 'csv' | 'json'): Promise<void> {
+  const token = getStoredToken();
+  const res = await fetch(`/api/imports/export?format=${format}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error('Não foi possível exportar sua biblioteca.');
+  }
+  const blob = await res.blob();
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const fileName =
+    format === 'json'
+      ? `mariposa-biblioteca-${dateStamp}.json`
+      : `mariposa-goodreads-${dateStamp}.csv`;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function getExportUrl(format: 'csv' | 'json', userId?: string): string {
   const params = new URLSearchParams({ format });
   if (userId) params.set('userId', userId);
+  const token = getStoredToken();
+  if (token) params.set('token', token);
   return `/api/imports/export?${params.toString()}`;
 }
 
@@ -153,9 +179,8 @@ export async function updateUserProfile(
   });
 }
 
-export async function getLibrary(userId?: string): Promise<LibraryResponse> {
-  const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
-  return requestJson<LibraryResponse>(`/api/library${query}`);
+export async function getLibrary(_userId?: string): Promise<LibraryResponse> {
+  return requestJson<LibraryResponse>('/api/library');
 }
 
 export interface SearchBooksResponse {
@@ -307,11 +332,10 @@ export async function logReadingSession(payload: {
 }
 
 export async function getReadingStats(
-  userId?: string,
+  _userId?: string,
   year = new Date().getFullYear(),
 ): Promise<ReadingStatsResponse> {
   const params = new URLSearchParams({ year: String(year) });
-  if (userId) params.set('userId', userId);
   return requestJson<ReadingStatsResponse>(`/api/stats?${params.toString()}`);
 }
 
@@ -340,9 +364,8 @@ export async function importKindleClippings(payload: {
   });
 }
 
-export async function getHardcoverStatus(userId?: string): Promise<HardcoverStatus> {
-  const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
-  return requestJson<HardcoverStatus>(`/api/integrations/hardcover${q}`);
+export async function getHardcoverStatus(_userId?: string): Promise<HardcoverStatus> {
+  return requestJson<HardcoverStatus>('/api/integrations/hardcover');
 }
 
 export async function connectHardcover(userId: string, token: string): Promise<HardcoverStatus> {
@@ -368,11 +391,10 @@ export async function getTrendingBooks(): Promise<TrendingBookItem[]> {
 
 export async function getBookDetails(
   bookIdOrIsbn: string,
-  userId?: string,
+  _userId?: string,
 ): Promise<BookDetailsResponse> {
-  const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
   return requestJson<BookDetailsResponse>(
-    `/api/books/${encodeURIComponent(bookIdOrIsbn)}/details${q}`,
+    `/api/books/${encodeURIComponent(bookIdOrIsbn)}/details`,
   );
 }
 
@@ -388,11 +410,10 @@ export async function hydrateMissingCovers(): Promise<{ checked: number; updated
 }
 
 export async function getFeed(
-  userId: string | undefined,
+  _userId: string | undefined,
   filter: FeedFilter = 'all',
 ): Promise<FeedItem[]> {
   const params = new URLSearchParams({ filter });
-  if (userId) params.set('userId', userId);
   const data = await requestJson<{ items: FeedItem[] }>(`/api/feed?${params.toString()}`);
   return data.items;
 }
