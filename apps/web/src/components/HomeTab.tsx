@@ -118,40 +118,41 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         </div>
       </header>
 
-      {/* Ambient greeting */}
+      {/* Frontispício editorial */}
       <section className="greeting-block">
         <div className="greeting-kicker">
-          {isDaytime ? <Sun size={12} /> : <Moon size={12} />}
-          {greetingText}, {user.name}
+          {isDaytime ? <Sun size={11} /> : <Moon size={11} />}
+          {greetingText}, {user.name} · {user.streakDays} dias
         </div>
-        <h1 className="greeting-title">Só mais um capítulo sob a luz?</h1>
+        <h1 className="greeting-title">
+          Só mais um capítulo <em>sob a luz?</em>
+        </h1>
         <p className="greeting-desc">
           {books.length === 0 ? (
-            <>Comece adicionando seu primeiro livro ou importando sua estante do Skoob ou Goodreads.</>
+            <>Comece sua estante virtual ou traga seus livros do Skoob ou Goodreads.</>
           ) : (
             <>
-              Sequência de <strong style={{ color: 'var(--accent-amber)' }}>{user.streakDays} dias</strong>.
-              Use o cronômetro Modo Abajur ou escaneie o ISBN da contracapa.
+              Um refúgio calmo para registrar páginas, citações e leituras a dois.
             </>
           )}
         </p>
-        <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn-secondary"
-            style={{ fontSize: 12 }}
+            style={{ fontSize: 12, padding: '7px 12px', minHeight: 34 }}
             onClick={onOpenSearch}
           >
-            <Search size={14} color="var(--accent-amber)" />
+            <Search size={13} color="var(--accent-amber)" />
             Buscar / ISBN
           </button>
           <button
             type="button"
             className="btn-secondary"
-            style={{ fontSize: 12 }}
+            style={{ fontSize: 12, padding: '7px 12px', minHeight: 34 }}
             onClick={onOpenStats}
           >
-            <Calendar size={14} color="var(--accent-iris)" />
+            <Calendar size={13} color="var(--accent-iris)" />
             Retrospectiva
           </button>
         </div>
@@ -169,7 +170,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         {reading.map((item) => {
           const pct = Math.min(100, Math.round((item.currentPage / item.book.pages) * 100));
           return (
-            <article key={item.id} className="surface-card" style={{ padding: 14 }}>
+            <article key={item.id} className="surface-card reading-now-card" style={{ padding: 14 }}>
               <div style={{ display: 'flex', gap: 12 }}>
                 <button
                   type="button"
@@ -288,19 +289,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       {reading.length > 0 && (
         <button
           type="button"
-          className="surface-card"
+          className="surface-card abajur-strip"
           onClick={() => onOpenTimer(reading[0], 'Corujão Literário')}
-          style={{
-            width: '100%',
-            textAlign: 'left',
-            marginTop: 14,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            background:
-              'radial-gradient(circle at 90% 10%, var(--accent-amber-soft), transparent 60%), var(--bg-surface)',
-          }}
         >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, fontWeight: 700, color: 'var(--accent-amber)' }}>

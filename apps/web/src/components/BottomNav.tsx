@@ -32,7 +32,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
 
         <button
           type="button"
-          className="nav-fab"
+          className={`nav-fab ${activeTab === 'explore' ? 'active' : ''}`}
           onClick={() => onSelectTab('explore')}
           aria-label="Explorar e buscar livros"
           title="Explorar livros"

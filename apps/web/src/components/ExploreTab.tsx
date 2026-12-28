@@ -371,7 +371,7 @@ export const ExploreTab: React.FC<ExploreTabProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(2, 1fr)',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
               gap: 10,
             }}
           >
@@ -388,6 +388,9 @@ export const ExploreTab: React.FC<ExploreTabProps> = ({
                   flexDirection: 'column',
                   gap: 8,
                   cursor: 'pointer',
+                  minWidth: 0,
+                  width: '100%',
+                  overflow: 'hidden',
                 }}
               >
                 <BookCover
@@ -409,7 +412,7 @@ export const ExploreTab: React.FC<ExploreTabProps> = ({
                   }}
                   size="sm"
                 />
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0, width: '100%' }}>
                   <div
                     className="serif"
                     style={{
@@ -425,13 +428,15 @@ export const ExploreTab: React.FC<ExploreTabProps> = ({
                   <div style={{ fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {b.author}
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 5, fontSize: 10.5 }}>
-                    <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--accent-amber)', fontWeight: 700 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 5, fontSize: 10.5, gap: 4 }}>
+                    <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--accent-amber)', fontWeight: 700, flexShrink: 0 }}>
                       <Star size={10} fill="var(--accent-amber)" color="var(--accent-amber)" />
                       {b.averageRating ? b.averageRating.toFixed(1) : '—'}
                     </span>
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      {b.reviewsCount > 0 ? `${b.reviewsCount} resenha(s)` : `${b.readersCount} leitor(es)`}
+                    <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {b.reviewsCount > 0
+                        ? `${b.reviewsCount} ${b.reviewsCount === 1 ? 'resenha' : 'resenhas'}`
+                        : `${b.readersCount} ${b.readersCount === 1 ? 'leitor' : 'leitores'}`}
                     </span>
                   </div>
                 </div>

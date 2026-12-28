@@ -6,12 +6,12 @@ interface BrandMarkProps {
 }
 
 export const BrandMark: React.FC<BrandMarkProps> = ({ size = 34, variant = 'dark' }) => {
-  const bodyColor = variant === 'dark' ? '#F5EFE6' : '#1E1A26';
-  const wingTop = variant === 'dark' ? '#FFCA6B' : '#D98A1C';
-  const wingBottom = variant === 'dark' ? '#E07157' : '#B84B32';
-  const lowerTop = variant === 'dark' ? '#9B7EDE' : '#6D4FC2';
-  const lowerBottom = variant === 'dark' ? '#6B4FB8' : '#4F3794';
-  const dropColor = variant === 'dark' ? '#FFCA6B' : '#C87A19';
+  const bodyColor = variant === 'dark' ? '#F4EDE2' : '#1F1A16';
+  const wingTop = variant === 'dark' ? '#F2BE6C' : '#D48A20';
+  const wingBottom = variant === 'dark' ? '#D1654A' : '#B24930';
+  const lowerTop = variant === 'dark' ? '#9C7DB8' : '#6E4F8E';
+  const lowerBottom = variant === 'dark' ? '#6B4E87' : '#4E3668';
+  const dropColor = variant === 'dark' ? '#F2BE6C' : '#B86F19';
   const idSuffix = variant === 'dark' ? 'd' : 'l';
 
   return (
@@ -71,7 +71,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ variant = 'dark', compact 
             fontSize: compact ? 20 : 24,
             fontWeight: 600,
             letterSpacing: '-0.03em',
-            color: variant === 'dark' ? '#F5EFE6' : '#1E1A26',
+            color: variant === 'dark' ? '#F4EDE2' : '#1F1A16',
           }}
         >
           mariposa
@@ -81,9 +81,9 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ variant = 'dark', compact 
             style={{
               fontSize: 9,
               fontWeight: 700,
-              letterSpacing: '0.16em',
+              letterSpacing: '0.18em',
               textTransform: 'uppercase',
-              color: variant === 'dark' ? '#B5AEC2' : '#5C556B',
+              color: variant === 'dark' ? '#B7ACA0' : '#5E544B',
               marginTop: 3,
             }}
           >

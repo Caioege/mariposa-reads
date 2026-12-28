@@ -512,16 +512,16 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                   <SpoilerBlock hasSpoiler={item.hasSpoiler}>
                     {item.kind === 'quote' ? (
                       <div
+                        className="serif"
                         style={{
-                          borderLeft: '3px solid var(--accent-iris)',
-                          paddingLeft: 10,
+                          borderLeft: '2.5px solid var(--accent-amber)',
+                          paddingLeft: 12,
                           fontStyle: 'italic',
-                          fontSize: 13.5,
+                          fontSize: 14.5,
                           lineHeight: 1.5,
                         }}
-                        className="serif"
                       >
-                        <Quote size={12} color="var(--accent-iris)" style={{ marginRight: 5 }} />
+                        <Quote size={12} color="var(--accent-amber)" style={{ marginRight: 5 }} />
                         “{item.text}”
                       </div>
                     ) : (

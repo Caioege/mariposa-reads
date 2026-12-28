@@ -174,27 +174,28 @@ export const WelcomeAuthScreen: React.FC<WelcomeAuthScreenProps> = ({
   return (
     <div className="welcome-screen">
       <div className="welcome-top-bar">
-        <span className="tag-badge amber">
-          <Sparkles size={11} /> Beta Fechado · v1.0
+        <span className="tag-badge amber mono" style={{ letterSpacing: '0.08em', fontSize: 9.5 }}>
+          <Sparkles size={11} /> EX LIBRIS · BETA v1.0
         </span>
         <button
           type="button"
           className="icon-btn"
+          style={{ borderRadius: 9 }}
           onClick={onToggleTheme}
           aria-label="Alternar tema"
         >
-          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
         </button>
       </div>
 
       <div className="welcome-hero">
         <BrandLogo variant={theme} />
-        <p className="welcome-subtitle">
+        <p className="welcome-subtitle serif" style={{ fontStyle: 'italic', fontSize: 14.5 }}>
           Sua estante virtual com lombadas reais, diário sem spoilers e cards para compartilhar.
         </p>
       </div>
 
-      <section className="surface-card welcome-card">
+      <section className="ex-libris-card welcome-card">
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 14 }}>
           <button
             type="button"

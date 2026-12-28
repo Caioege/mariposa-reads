@@ -282,15 +282,13 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
 
   return (
     <div>
-      {/* Instagrammable Profile Header */}
-      <section
-        className="surface-card"
-        style={{
-          padding: 16,
-          background:
-            'radial-gradient(circle at 82% -10%, var(--accent-amber-soft), transparent 55%), radial-gradient(circle at 12% 110%, var(--accent-iris-soft), transparent 55%), var(--bg-surface)',
-        }}
-      >
+      {/* Cartão de Perfil estilo Ex Libris */}
+      <section className="ex-libris-card">
+        <div className="ex-libris-kicker">
+          <span>EX LIBRIS · {new Date().getFullYear()}</span>
+          <span>{user.handle}</span>
+        </div>
+
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button
             type="button"
@@ -304,20 +302,20 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
               initials={user.initials}
               avatarUrl={user.avatarUrl}
               accentColor={user.accentColor}
-              size={58}
+              size={54}
               ring
             />
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-              <h1 className="serif" style={{ margin: 0, fontSize: 22, letterSpacing: '-0.02em' }}>
+              <h1 className="serif" style={{ margin: 0, fontSize: 22, fontWeight: 500, letterSpacing: '-0.02em' }}>
                 {user.name}
               </h1>
               <div style={{ display: 'flex', gap: 5 }}>
                 <button
                   type="button"
                   className="icon-btn"
-                  style={{ width: 32, height: 32 }}
+                  style={{ width: 32, height: 32, borderRadius: 8 }}
                   onClick={onOpenEditProfile}
                   title="Editar perfil"
                 >
@@ -326,7 +324,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
                 <button
                   type="button"
                   className="icon-btn"
-                  style={{ width: 32, height: 32 }}
+                  style={{ width: 32, height: 32, borderRadius: 8 }}
                   onClick={onOpenStats}
                   title="Retrospectiva e calendário"
                 >
@@ -342,22 +340,18 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
                 </button>
               </div>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--accent-amber)', fontWeight: 600 }}>
-              {user.handle}
-            </div>
+            <p className="serif" style={{ margin: '5px 0 0', fontSize: 12.5, fontStyle: 'italic', lineHeight: 1.4, color: 'var(--text-secondary)' }}>
+              {user.bio}
+            </p>
           </div>
         </div>
 
-        <p style={{ margin: '11px 0 0', fontSize: 12.5, lineHeight: 1.45, color: 'var(--text-secondary)' }}>
-          {user.bio}
-        </p>
-
-        <div className="stats-strip">
-          <div className="stat-box">
+        <div className="ex-libris-stats">
+          <div className="ex-libris-stat">
             <div className="stat-value tabular">{readTotal}</div>
             <div className="stat-label">Lidos</div>
           </div>
-          <div className="stat-box">
+          <div className="ex-libris-stat">
             <div className="stat-value tabular">
               {pagesTotal >= 1000 ? `${(pagesTotal / 1000).toFixed(1)}k` : String(pagesTotal)}
             </div>
@@ -365,12 +359,12 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
           </div>
           <button
             type="button"
-            className="stat-box"
+            className="ex-libris-stat"
             onClick={() => onOpenCardStudio(top4[0]?.id)}
-            style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
+            style={{ cursor: 'pointer' }}
           >
-            <Sparkles size={18} color="var(--accent-amber)" />
-            <div className="stat-label">Gerar Card</div>
+            <Sparkles size={17} color="var(--accent-amber)" />
+            <div className="stat-label" style={{ color: 'var(--accent-amber)', fontWeight: 600 }}>Gerar Card</div>
           </button>
         </div>
       </section>
@@ -380,14 +374,14 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
         <>
           <div className="section-header">
             <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Star size={16} color="var(--accent-amber)" fill="var(--accent-amber)" />
+              <Star size={15} color="var(--accent-amber)" fill="var(--accent-amber)" />
               Top 4 Favoritos
             </h2>
-            <span className="section-subtitle">toque no livro para editar</span>
+            <span className="section-subtitle">edições intocáveis</span>
           </div>
 
           <div className="top4-grid">
-            {top4.map((item) => (
+            {top4.map((item, idx) => (
               <button
                 key={item.id}
                 type="button"
@@ -396,6 +390,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
                 title={item.book.title}
               >
                 <BookCover book={item.book} size="xs" />
+                <span className="top4-roman">{['I', 'II', 'III', 'IV'][idx] ?? idx + 1}</span>
               </button>
             ))}
           </div>

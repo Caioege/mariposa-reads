@@ -3,121 +3,127 @@
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 13px;
+  --radius-xl: 16px;
   --radius-pill: 999px;
 }
 
+/* Noite sob o Abajur — carvão-espresso quente & latão envelhecido */
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg-canvas: #0f0d14;
-  --bg-surface: #181521;
-  --bg-elevated: #221e2e;
-  --bg-outer: #08070c;
-  --bg-shelf-top: #3b2d24;
-  --bg-shelf-edge: #261d17;
-  --shelf-highlight: rgba(255, 224, 185, 0.14);
-  --shelf-shadow: rgba(0, 0, 0, 0.62);
+  --bg-canvas: #12100e;
+  --bg-surface: #1a1613;
+  --bg-elevated: #241f1b;
+  --bg-outer: #0b0908;
+  --bg-shelf-top: #4b382c;
+  --bg-shelf-edge: #2c2019;
+  --shelf-highlight: rgba(255, 224, 185, 0.2);
+  --shelf-shadow: rgba(0, 0, 0, 0.68);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(16, 11, 8, 0.62) 0%, rgba(30, 22, 17, 0.28) 72%, rgba(12, 9, 7, 0.48) 100%);
+  --shelf-bay-border: rgba(244, 237, 226, 0.085);
 
-  --text-primary: #f5efe6;
-  --text-secondary: #b5aec2;
-  --text-muted: #7c758c;
+  --text-primary: #f4ede2;
+  --text-secondary: #b7aca0;
+  --text-muted: #847a6f;
 
-  --accent-amber: #f2a93b;
-  --accent-amber-glow: #ffca6b;
-  --accent-amber-soft: rgba(242, 169, 59, 0.15);
-  --accent-amber-contrast: #17120c;
+  --accent-amber: #df9e42;
+  --accent-amber-glow: #f2be6c;
+  --accent-amber-soft: rgba(223, 158, 66, 0.13);
+  --accent-amber-contrast: #16110b;
 
-  --accent-iris: #9b7ede;
-  --accent-iris-soft: rgba(155, 126, 222, 0.16);
+  --accent-iris: #9c7db8;
+  --accent-iris-soft: rgba(156, 125, 184, 0.14);
 
-  --accent-terracotta: #e07157;
-  --accent-terracotta-soft: rgba(224, 113, 87, 0.15);
+  --accent-terracotta: #d1654a;
+  --accent-terracotta-soft: rgba(209, 101, 74, 0.14);
 
-  --accent-sage: #6bbf8e;
-  --accent-sage-soft: rgba(107, 191, 142, 0.15);
+  --accent-sage: #6fa686;
+  --accent-sage-soft: rgba(111, 166, 134, 0.14);
 
-  --border-subtle: rgba(245, 239, 230, 0.08);
-  --border-strong: rgba(245, 239, 230, 0.17);
-  --backdrop-sheet: rgba(6, 5, 10, 0.72);
-  --nav-bg: rgba(20, 17, 29, 0.9);
-  --card-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  --border-subtle: rgba(244, 237, 226, 0.085);
+  --border-strong: rgba(244, 237, 226, 0.17);
+  --backdrop-sheet: rgba(8, 6, 4, 0.74);
+  --nav-bg: rgba(18, 16, 14, 0.94);
+  --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
 }
 
+/* Papel Pólen — papel de livro brasileiro creme & tinta sépia */
 [data-theme='light'] {
   color-scheme: light;
-  --bg-canvas: #faf6ee;
-  --bg-surface: #ffffff;
-  --bg-elevated: #f2ebdd;
-  --bg-outer: #ece4d4;
-  --bg-shelf-top: #c8a986;
-  --bg-shelf-edge: #a3805b;
-  --shelf-highlight: rgba(255, 248, 232, 0.45);
-  --shelf-shadow: rgba(65, 44, 24, 0.26);
+  --bg-canvas: #f5efe4;
+  --bg-surface: #fcf9f2;
+  --bg-elevated: #ece3d3;
+  --bg-outer: #e4d9c6;
+  --bg-shelf-top: #c8a67d;
+  --bg-shelf-edge: #9d7a52;
+  --shelf-highlight: rgba(255, 248, 232, 0.48);
+  --shelf-shadow: rgba(56, 38, 20, 0.24);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(132, 98, 64, 0.16) 0%, rgba(196, 166, 130, 0.09) 72%, rgba(116, 84, 52, 0.15) 100%);
+  --shelf-bay-border: rgba(31, 26, 22, 0.11);
 
-  --text-primary: #1e1a26;
-  --text-secondary: #5c556b;
-  --text-muted: #8c849b;
+  --text-primary: #1f1a16;
+  --text-secondary: #5e544b;
+  --text-muted: #8f8479;
 
-  --accent-amber: #c87a19;
-  --accent-amber-glow: #e69b33;
-  --accent-amber-soft: rgba(200, 122, 25, 0.12);
-  --accent-amber-contrast: #fffaf2;
+  --accent-amber: #b86f19;
+  --accent-amber-glow: #d68b2e;
+  --accent-amber-soft: rgba(184, 111, 25, 0.11);
+  --accent-amber-contrast: #fdf8ef;
 
-  --accent-iris: #6d4fc2;
-  --accent-iris-soft: rgba(109, 79, 194, 0.11);
+  --accent-iris: #6e4f8e;
+  --accent-iris-soft: rgba(110, 79, 142, 0.11);
 
-  --accent-terracotta: #c95239;
-  --accent-terracotta-soft: rgba(201, 82, 57, 0.12);
+  --accent-terracotta: #b94e35;
+  --accent-terracotta-soft: rgba(185, 78, 53, 0.11);
 
-  --accent-sage: #3b8b5e;
-  --accent-sage-soft: rgba(59, 139, 94, 0.12);
+  --accent-sage: #3d7a58;
+  --accent-sage-soft: rgba(61, 122, 88, 0.11);
 
-  --border-subtle: rgba(30, 26, 38, 0.09);
-  --border-strong: rgba(30, 26, 38, 0.18);
-  --backdrop-sheet: rgba(22, 18, 30, 0.48);
-  --nav-bg: rgba(255, 252, 247, 0.92);
-  --card-shadow: 0 10px 24px rgba(56, 40, 24, 0.08);
+  --border-subtle: rgba(31, 26, 22, 0.095);
+  --border-strong: rgba(31, 26, 22, 0.18);
+  --backdrop-sheet: rgba(26, 20, 14, 0.48);
+  --nav-bg: rgba(252, 249, 242, 0.94);
+  --card-shadow: 0 6px 20px rgba(48, 34, 20, 0.07);
 }
 
 [data-shelf='walnut'] {
   --bg-shelf-top: #4b382c;
   --bg-shelf-edge: #2c2019;
   --shelf-highlight: rgba(255, 224, 185, 0.2);
-  --shelf-bay-bg: linear-gradient(180deg, rgba(20, 14, 11, 0.56) 0%, rgba(36, 26, 20, 0.28) 72%, rgba(16, 11, 8, 0.44) 100%);
-  --shelf-bay-border: rgba(255, 218, 178, 0.08);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(20, 14, 11, 0.58) 0%, rgba(36, 26, 20, 0.28) 72%, rgba(14, 10, 8, 0.46) 100%);
+  --shelf-bay-border: rgba(244, 222, 196, 0.1);
 }
 
 [data-shelf='oak'] {
   --bg-shelf-top: #d4b48f;
   --bg-shelf-edge: #a68057;
   --shelf-highlight: rgba(255, 248, 232, 0.48);
-  --shelf-bay-bg: linear-gradient(180deg, rgba(96, 70, 44, 0.26) 0%, rgba(154, 118, 82, 0.14) 72%, rgba(76, 52, 30, 0.22) 100%);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(96, 70, 44, 0.26) 0%, rgba(154, 118, 82, 0.13) 72%, rgba(76, 52, 30, 0.22) 100%);
   --shelf-bay-border: rgba(214, 180, 140, 0.22);
 }
 
 [data-shelf='espresso'] {
-  --bg-shelf-top: #2f2836;
-  --bg-shelf-edge: #18141e;
-  --shelf-highlight: rgba(245, 239, 230, 0.12);
-  --shelf-bay-bg: linear-gradient(180deg, rgba(8, 6, 12, 0.62) 0%, rgba(22, 18, 30, 0.34) 72%, rgba(6, 5, 10, 0.5) 100%);
-  --shelf-bay-border: rgba(245, 239, 230, 0.07);
+  --bg-shelf-top: #2c2520;
+  --bg-shelf-edge: #171310;
+  --shelf-highlight: rgba(244, 237, 226, 0.12);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(8, 6, 5, 0.64) 0%, rgba(22, 18, 15, 0.34) 72%, rgba(6, 5, 4, 0.52) 100%);
+  --shelf-bay-border: rgba(244, 237, 226, 0.08);
 }
 
 [data-theme='light'] [data-shelf='walnut'] {
-  --shelf-bay-bg: linear-gradient(180deg, rgba(64, 46, 34, 0.16) 0%, rgba(84, 62, 48, 0.07) 72%, rgba(44, 30, 22, 0.14) 100%);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(64, 46, 34, 0.15) 0%, rgba(84, 62, 48, 0.06) 72%, rgba(44, 30, 22, 0.13) 100%);
   --shelf-bay-border: rgba(64, 46, 34, 0.14);
 }
 
 [data-theme='light'] [data-shelf='oak'] {
-  --shelf-bay-bg: linear-gradient(180deg, rgba(162, 124, 84, 0.16) 0%, rgba(204, 174, 138, 0.09) 72%, rgba(140, 104, 68, 0.15) 100%);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(162, 124, 84, 0.16) 0%, rgba(204, 174, 138, 0.08) 72%, rgba(140, 104, 68, 0.14) 100%);
   --shelf-bay-border: rgba(166, 128, 87, 0.22);
 }
 
 [data-theme='light'] [data-shelf='espresso'] {
-  --shelf-bay-bg: linear-gradient(180deg, rgba(32, 26, 40, 0.16) 0%, rgba(44, 36, 54, 0.08) 72%, rgba(20, 16, 26, 0.14) 100%);
-  --shelf-bay-border: rgba(36, 28, 46, 0.15);
+  --shelf-bay-bg: linear-gradient(180deg, rgba(32, 26, 22, 0.15) 0%, rgba(44, 36, 30, 0.07) 72%, rgba(20, 16, 13, 0.13) 100%);
+  --shelf-bay-border: rgba(36, 28, 22, 0.14);
 }
