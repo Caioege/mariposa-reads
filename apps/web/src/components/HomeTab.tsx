@@ -14,7 +14,7 @@ import {
   Timer,
   UserCircle2,
   Calendar,
-} from 'lucide-react';
+} from './icons';
 import type { ApiHealth, BuddyRead, UserBook, UserProfile } from '@mariposa/shared';
 import { BrandLogo } from './BrandLogo';
 import { BookCover } from './BookCover';

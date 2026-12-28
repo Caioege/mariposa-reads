@@ -13,7 +13,7 @@ import {
   Timer,
   HeartHandshake,
   Star,
-} from 'lucide-react';
+} from './icons';
 import type {
   BookFormat,
   CustomShelf,

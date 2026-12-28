@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Palette, Upload } from 'lucide-react';
+import { Palette, Upload } from './icons';
 import type { LibraryResponse } from '@mariposa/shared';
 import { ImportHubTab } from './ImportHubTab';
 import { BrandSystemTab } from './BrandSystemTab';

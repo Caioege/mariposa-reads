@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, X } from './icons';
 import type { UserProfile } from '@mariposa/shared';
 import { shelfMaterials } from '@mariposa/design-tokens';
 

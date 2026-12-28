@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Maximize2, Minimize2, Moon, Smartphone, Sun } from 'lucide-react';
+import { Maximize2, Minimize2, Moon, Smartphone, Sun } from './components/icons';
 import { INITIAL_BUDDY_READ, INITIAL_USER_BOOKS, USER_PROFILE } from '@mariposa/shared';
 import type {
   AddBookPayload,

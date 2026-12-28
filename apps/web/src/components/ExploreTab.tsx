@@ -7,7 +7,7 @@ import {
   Sparkles,
   Star,
   TrendingUp,
-} from 'lucide-react';
+} from './icons';
 import type {
   AddBookPayload,
   BookSearchResult,

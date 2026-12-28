@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LogOut, ShieldCheck, UserCheck, X } from 'lucide-react';
+import { LogOut, ShieldCheck, UserCheck, X } from './icons';
 import type { OAuthProvidersConfig, UserProfile } from '@mariposa/shared';
 import {
   getOAuthProviders,

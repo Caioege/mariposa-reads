@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Clock, Download, Sparkles, Star, X } from 'lucide-react';
+import { Calendar, Clock, Download, Sparkles, Star, X } from './icons';
 import type { ReadingStatsResponse, UserProfile } from '@mariposa/shared';
 import { getCoverProxyUrl, getReadingStats } from '../lib/api';
 

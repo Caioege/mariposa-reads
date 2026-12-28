@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Eye } from 'lucide-react';
+import { AlertTriangle, Eye } from './icons';
 
 interface SpoilerBlockProps {
   hasSpoiler: boolean;

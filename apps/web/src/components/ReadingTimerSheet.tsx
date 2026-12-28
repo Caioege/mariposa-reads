@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Flame, Pause, Play, RotateCcw, Save, X } from 'lucide-react';
+import { Flame, Pause, Play, RotateCcw, Save, X } from './icons';
 import type { UserBook } from '@mariposa/shared';
 
 interface ReadingTimerSheetProps {

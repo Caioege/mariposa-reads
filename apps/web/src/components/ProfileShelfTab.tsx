@@ -13,7 +13,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
-} from 'lucide-react';
+} from './icons';
 import { SHELF_DEFINITIONS } from '@mariposa/shared';
 import type { CustomShelf, UserBook, UserProfile } from '@mariposa/shared';
 import { BookCover } from './BookCover';

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookPlus, Camera, Loader2, Search, X } from 'lucide-react';
+import { BookPlus, Camera, Loader2, Search, X } from './icons';
 import type {
   AddBookPayload,
   BookSearchResult,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Home, Library, Search, SlidersHorizontal } from 'lucide-react';
+import { Flame, Home, Library, Search, SlidersHorizontal } from './icons';
 
 export type AppTab = 'home' | 'feed' | 'explore' | 'shelf' | 'more';
 
@@ -17,7 +17,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
           className={`nav-item ${activeTab === 'home' ? 'active' : ''}`}
           onClick={() => onSelectTab('home')}
         >
-          <Home size={19} strokeWidth={2} />
+          <Home size={20} strokeWidth={1.75} active={activeTab === 'home'} />
           <span>Início</span>
         </button>
 
@@ -26,7 +26,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
           className={`nav-item ${activeTab === 'feed' ? 'active' : ''}`}
           onClick={() => onSelectTab('feed')}
         >
-          <Flame size={19} strokeWidth={2} />
+          <Flame size={20} strokeWidth={1.75} active={activeTab === 'feed'} />
           <span>Feed</span>
         </button>
 
@@ -37,7 +37,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
           aria-label="Explorar e buscar livros"
           title="Explorar livros"
         >
-          <Search size={21} strokeWidth={2.4} />
+          <Search size={22} strokeWidth={2} active={activeTab === 'explore'} />
         </button>
 
         <button
@@ -45,7 +45,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
           className={`nav-item ${activeTab === 'shelf' ? 'active' : ''}`}
           onClick={() => onSelectTab('shelf')}
         >
-          <Library size={19} strokeWidth={2} />
+          <Library size={20} strokeWidth={1.75} active={activeTab === 'shelf'} />
           <span>Estante</span>
         </button>
 
@@ -54,7 +54,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
           className={`nav-item ${activeTab === 'more' ? 'active' : ''}`}
           onClick={() => onSelectTab('more')}
         >
-          <SlidersHorizontal size={19} strokeWidth={2} />
+          <SlidersHorizontal size={20} strokeWidth={1.75} active={activeTab === 'more'} />
           <span>Mais</span>
         </button>
       </nav>

@@ -9,7 +9,7 @@ import {
   Quote,
   Send,
   Sparkles,
-} from 'lucide-react';
+} from './icons';
 import type { FeedFilter, FeedItem, UserProfile } from '@mariposa/shared';
 import { addFeedComment, getFeed, toggleFeedLike } from '../lib/api';
 import { BookCover } from './BookCover';

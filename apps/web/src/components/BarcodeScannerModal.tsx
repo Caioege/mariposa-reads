@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, X } from 'lucide-react';
+import { Camera, X } from './icons';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { normalizeIsbn } from '@mariposa/shared';
 

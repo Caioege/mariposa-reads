@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy, Moon, Sun } from 'lucide-react';
+import { Copy, MARIPOSA_ICON_SHOWCASE, Moon, Sun } from './icons';
 import { themes } from '@mariposa/design-tokens';
 import { BrandLogo } from './BrandLogo';
 import { StarRating } from './StarRating';
@@ -156,6 +156,26 @@ export const BrandSystemTab: React.FC<BrandSystemTabProps> = ({
           <div className="mono" style={{ fontSize: 13.5, marginTop: 6 }}>
             JetBrains Mono — pág. 168 / 264 (64%)
           </div>
+        </div>
+      </section>
+
+      {/* Authorial Iconography */}
+      <div className="section-header">
+        <h2 className="section-title">Iconografia autoral · Mariposa Ink</h2>
+        <span className="section-subtitle">61 SVGs</span>
+      </div>
+
+      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          Conjunto próprio em <strong>duotone editorial</strong> (traço 1.65 + lavagem translúcida) com metáforas literárias: nicho de leitura, gota de abajur, ampulheta de latão, aspas serifadas e selo de cera para spoilers.
+        </p>
+        <div className="icon-showcase-grid">
+          {MARIPOSA_ICON_SHOWCASE.map(({ name, label, Icon }) => (
+            <div key={name} className="icon-showcase-tile">
+              <Icon size={22} color="var(--accent-amber)" active />
+              <span>{label}</span>
+            </div>
+          ))}
         </div>
       </section>
 

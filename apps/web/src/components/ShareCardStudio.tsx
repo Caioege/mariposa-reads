@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Share2, X, Sparkles } from 'lucide-react';
+import { Download, Share2, X, Sparkles } from './icons';
 import type { ShareCardFormat, ShareCardTheme, UserBook } from '@mariposa/shared';
 import { getCoverProxyUrl } from '../lib/api';
 

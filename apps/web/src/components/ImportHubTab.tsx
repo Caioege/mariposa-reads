@@ -9,7 +9,7 @@ import {
   BookMarked,
   ShieldCheck,
   Tablet,
-} from 'lucide-react';
+} from './icons';
 import {
   parseBookImportCsv,
   SAMPLE_GOODREADS_CSV,

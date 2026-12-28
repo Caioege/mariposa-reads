@@ -18,7 +18,7 @@ import {
   Timer,
   Trash2,
   X,
-} from 'lucide-react';
+} from './icons';
 import type {
   AddBookPayload,
   BookDetailsResponse,

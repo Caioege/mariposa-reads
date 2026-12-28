@@ -8,7 +8,7 @@ import {
   Search,
   Trash2,
   X,
-} from 'lucide-react';
+} from './icons';
 import type { CustomShelf, UserBook } from '@mariposa/shared';
 
 interface ShelfEditorSheetProps {
