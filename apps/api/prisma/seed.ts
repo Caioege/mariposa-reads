@@ -220,7 +220,248 @@ async function main() {
     });
   }
 
-  console.log('✅ Seed concluído (senhas scrypt, prateleiras customizadas, 14 livros e Leitura a Dois).');
+  console.log('✅ Seed base concluído (Caio, Ana, 14 livros, prateleiras e Leitura a Dois).');
+
+  // Comunidade viva para Feed e Página do Livro
+  const communitySpecs = [
+    {
+      name: 'Mariana',
+      handle: '@mari.paginas',
+      email: 'mariana@mariposa.local',
+      bio: 'Viciada em realismo mágico, nacionais e chá de camomila à noite.',
+      yearlyGoal: 40,
+    },
+    {
+      name: 'Lucas',
+      handle: '@lucas.scifi',
+      email: 'lucas@mariposa.local',
+      bio: 'Ficção científica, calhamaços de fantasia e café sem açúcar.',
+      yearlyGoal: 28,
+    },
+    {
+      name: 'Bia',
+      handle: '@bia.classicos',
+      email: 'bia@mariposa.local',
+      bio: 'Releituras de Machado, Clarice e todo livro que parte o coração.',
+      yearlyGoal: 32,
+    },
+  ];
+
+  const communityUsers = new Map<string, { id: string; name: string }>();
+  for (const spec of communitySpecs) {
+    const u = await prisma.user.upsert({
+      where: { handle: spec.handle },
+      update: {},
+      create: {
+        ...spec,
+        passwordHash: defaultHash,
+        shelfTheme: 'walnut',
+      },
+    });
+    communityUsers.set(spec.handle, { id: u.id, name: u.name });
+  }
+
+  const mari = communityUsers.get('@mari.paginas')!;
+  const lucas = communityUsers.get('@lucas.scifi')!;
+  const bia = communityUsers.get('@bia.classicos')!;
+
+  const bookByTitle = async (title: string) =>
+    prisma.book.findFirst({ where: { title } });
+
+  const seedReviews: Array<{
+    userId: string;
+    title: string;
+    status: 'READ' | 'READING';
+    rating: number;
+    review: string;
+    hasSpoiler?: boolean;
+    session?: { start: number; end: number; minutes: number; note: string };
+    quote?: { text: string; page: number };
+  }> = [
+    {
+      userId: mari.id,
+      title: 'Torto Arado',
+      status: 'READ',
+      rating: 5,
+      review:
+        'Terminei ontem chorando no sofá. A forma como o Itamar dá voz à memória das irmãs e à luta pela terra é inesquecível.',
+      session: { start: 210, end: 264, minutes: 48, note: 'Último capítulo de uma vez só!' },
+      quote: {
+        text: 'Porque eu também sei que a nossa vida é mais valiosa que qualquer coisa.',
+        page: 218,
+      },
+    },
+    {
+      userId: lucas.id,
+      title: 'Torto Arado',
+      status: 'READ',
+      rating: 4.5,
+      review:
+        'Quando a terceira narradora entra como uma encantada e revela o peso dos antepassados sobre o próprio destino de Água Negra, o livro explode em outro nível.',
+      hasSpoiler: true,
+    },
+    {
+      userId: lucas.id,
+      title: 'Duna',
+      status: 'READING',
+      rating: 5,
+      review:
+        'Worldbuilding absurdamente detalhado. Arrakis vira um personagem vivo desde as primeiras cinquenta páginas.',
+      session: { start: 180, end: 245, minutes: 62, note: 'Capítulo da tempestade no deserto' },
+    },
+    {
+      userId: bia.id,
+      title: 'Dom Casmurro',
+      status: 'READ',
+      rating: 5,
+      review:
+        'Cada vez que releio percebo o quanto Bentinho manipula a gente desde a primeira página. Clássico eterno!',
+      quote: {
+        text: 'A vida é uma ópera, e uma grande ópera.',
+        page: 41,
+      },
+    },
+    {
+      userId: mari.id,
+      title: 'Cem Anos de Solidão',
+      status: 'READ',
+      rating: 5,
+      review:
+        'O final em que Aureliano Babilônia decifra os pergaminhos de Melquíades exatamente enquanto o vento apaga Macondo é o encerramento mais genial que já li.',
+      hasSpoiler: true,
+    },
+    {
+      userId: bia.id,
+      title: 'Tudo é Rio',
+      status: 'READ',
+      rating: 4.5,
+      review:
+        'Uma prosa líquida e cortante. Li em dois dias porque não conseguia largar antes de dormir.',
+      session: { start: 120, end: 210, minutes: 55, note: 'Madrugada adentro' },
+    },
+    {
+      userId: lucas.id,
+      title: 'O Problema dos 3 Corpos',
+      status: 'READ',
+      rating: 4.5,
+      review:
+        'Sci-fi hard da melhor qualidade. O jogo de realidade virtual dos três sóis é hipnotizante.',
+    },
+    {
+      userId: mari.id,
+      title: 'A Hora da Estrela',
+      status: 'READ',
+      rating: 5,
+      review:
+        'Clarice conseguiu colocar o universo inteiro em menos de 90 páginas. Macabéa mora no meu coração.',
+    },
+  ];
+
+  const createdReviewIds: string[] = [];
+
+  for (const sr of seedReviews) {
+    const bk = await bookByTitle(sr.title);
+    if (!bk) continue;
+
+    const totalPages = bk.pages ?? 260;
+    const currentPage = sr.status === 'READ' ? totalPages : sr.session?.end ?? Math.round(totalPages * 0.4);
+    const ub = await prisma.userBook.upsert({
+      where: { userId_bookId: { userId: sr.userId, bookId: bk.id } },
+      update: {
+        review: sr.review,
+        reviewHasSpoiler: Boolean(sr.hasSpoiler),
+        rating: sr.rating,
+        status: sr.status,
+      },
+      create: {
+        userId: sr.userId,
+        bookId: bk.id,
+        status: sr.status,
+        format: 'PHYSICAL',
+        currentPage,
+        progressPct: Math.min(100, (currentPage / totalPages) * 100),
+        rating: sr.rating,
+        readCount: sr.status === 'READ' ? 1 : 0,
+        review: sr.review,
+        reviewHasSpoiler: Boolean(sr.hasSpoiler),
+        finishedAt: sr.status === 'READ' ? new Date('2026-12-26T22:00:00Z') : null,
+      },
+    });
+    createdReviewIds.push(ub.id);
+
+    if (sr.session) {
+      const existingSess = await prisma.readingSession.count({ where: { userBookId: ub.id } });
+      if (existingSess === 0) {
+        await prisma.readingSession.create({
+          data: {
+            userId: sr.userId,
+            userBookId: ub.id,
+            startPage: sr.session.start,
+            endPage: sr.session.end,
+            durationMinutes: sr.session.minutes,
+            note: sr.session.note,
+          },
+        });
+      }
+    }
+
+    if (sr.quote) {
+      const existingQuote = await prisma.readingNote.count({ where: { userBookId: ub.id } });
+      if (existingQuote === 0) {
+        await prisma.readingNote.create({
+          data: {
+            userId: sr.userId,
+            userBookId: ub.id,
+            content: sr.quote.text,
+            page: sr.quote.page,
+            isQuote: true,
+          },
+        });
+      }
+    }
+  }
+
+  // Algumas curtidas e comentários iniciais no Feed
+  if (createdReviewIds[0]) {
+    await prisma.feedLike.upsert({
+      where: {
+        userId_targetType_targetId: {
+          userId: caio.id,
+          targetType: 'REVIEW',
+          targetId: createdReviewIds[0],
+        },
+      },
+      update: {},
+      create: { userId: caio.id, targetType: 'REVIEW', targetId: createdReviewIds[0] },
+    });
+    await prisma.feedLike.upsert({
+      where: {
+        userId_targetType_targetId: {
+          userId: ana.id,
+          targetType: 'REVIEW',
+          targetId: createdReviewIds[0],
+        },
+      },
+      update: {},
+      create: { userId: ana.id, targetType: 'REVIEW', targetId: createdReviewIds[0] },
+    });
+    const cCount = await prisma.feedComment.count({
+      where: { targetType: 'REVIEW', targetId: createdReviewIds[0] },
+    });
+    if (cCount === 0) {
+      await prisma.feedComment.create({
+        data: {
+          userId: ana.id,
+          targetType: 'REVIEW',
+          targetId: createdReviewIds[0],
+          content: 'Estou lendo junto com o Caio e já estou completamente presa nessa história!',
+          hasSpoiler: false,
+        },
+      });
+    }
+  }
+
+  console.log('✅ Comunidade populada (Mariana, Lucas, Bia, resenhas com spoilers, sessões e curtidas).');
 }
 
 main()

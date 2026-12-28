@@ -1,8 +1,14 @@
 import type {
   AddBookPayload,
+  Book,
+  BookDetailsResponse,
   BookSearchResult,
   BuddyRead,
   CustomShelf,
+  FeedCommentItem,
+  FeedFilter,
+  FeedItem,
+  FeedTargetType,
   HardcoverStatus,
   ImportPreviewRow,
   ImportResultSummary,
@@ -10,6 +16,7 @@ import type {
   LibraryResponse,
   ReadingNote,
   ReadingStatsResponse,
+  TrendingBookItem,
   UpdateUserBookPayload,
   UserBook,
   UserProfile,
@@ -103,4 +110,22 @@ export interface LibraryRepository {
     encryptedToken: string,
   ): Promise<HardcoverStatus>;
   markHardcoverSynced(userId: string | undefined): Promise<void>;
+  getBookDetails(bookIdOrIsbn: string, viewerUserId?: string): Promise<BookDetailsResponse | null>;
+  ensureCatalogBook(book: BookSearchResult): Promise<Book>;
+  getTrendingBooks(): Promise<TrendingBookItem[]>;
+  getFeed(viewerUserId: string | undefined, filter: FeedFilter): Promise<FeedItem[]>;
+  toggleFeedLike(
+    userId: string | undefined,
+    targetType: FeedTargetType,
+    targetId: string,
+  ): Promise<{ liked: boolean; likesCount: number }>;
+  addFeedComment(
+    userId: string | undefined,
+    targetType: FeedTargetType,
+    targetId: string,
+    content: string,
+    hasSpoiler: boolean,
+  ): Promise<FeedCommentItem>;
+  listBooksMissingCover(limit?: number): Promise<Book[]>;
+  updateBookCover(bookId: string, coverUrl: string): Promise<void>;
 }

@@ -1,11 +1,47 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import { buildMatchHash, normalizeIsbn } from '@mariposa/shared';
 import type { BookSearchResult } from '@mariposa/shared';
 import type { LibraryRepository } from '../repositories/types';
 import { lookupBookByIsbn, searchBooksOnline } from '../services/bookSearch';
 import { fetchProxiedCover, warmCoverCache } from '../services/coverProxy';
 
+const ensureBookSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1).max(300),
+  author: z.string().min(1).max(255),
+  isbn13: z.string().optional(),
+  isbn10: z.string().optional(),
+  pages: z.number().int().min(1).max(5000),
+  year: z.number().int().min(1000).max(2100),
+  publisher: z.string(),
+  synopsis: z.string(),
+  coverUrl: z.string().optional(),
+  genres: z.array(z.string()),
+  source: z.enum(['local', 'brasilapi', 'google', 'openlibrary', 'hybrid']),
+  externalId: z.string().optional(),
+  spineColor: z.string(),
+  spineAccent: z.string(),
+  spineTextColor: z.string(),
+  coverSecondary: z.string(),
+  coverMotif: z.enum([
+    'sunburst',
+    'waves',
+    'moon',
+    'arch',
+    'grid',
+    'botanical',
+    'diamond',
+    'horizon',
+  ]),
+});
+
 export function registerBookRoutes(app: FastifyInstance, repo: LibraryRepository) {
+  app.get('/api/books/trending', async () => {
+    const books = await repo.getTrendingBooks();
+    return { total: books.length, books };
+  });
+
   app.get<{ Querystring: { q?: string; fresh?: string } }>(
     '/api/books/search',
     async (request, reply) => {
@@ -16,7 +52,6 @@ export function registerBookRoutes(app: FastifyInstance, repo: LibraryRepository
         return reply.status(400).send({ error: 'Digite ao menos 2 caracteres ou um ISBN.' });
       }
 
-      // 1. Consulta primeiro na base local (MySQL) — resposta instantânea
       const localResults = await repo.searchLocalBooks(q);
       const isIsbnQuery = Boolean(normalizeIsbn(q));
       const shouldQueryOnline =
@@ -28,10 +63,8 @@ export function registerBookRoutes(app: FastifyInstance, repo: LibraryRepository
       if (shouldQueryOnline) {
         const onlineRaw = await searchBooksOnline(q);
         if (onlineRaw.length > 0) {
-          // 2. Salva/enriquece automaticamente todos os novos livros no MySQL
           onlineSaved = await repo.upsertCatalogBooks(onlineRaw);
-          // 3. Pré-aquece até 4 capas no cache em disco em background
-          onlineSaved.slice(0, 4).forEach((item) => warmCoverCache(item.coverUrl));
+          onlineSaved.slice(0, 6).forEach((item) => warmCoverCache(item.coverUrl));
         }
       }
 
@@ -90,6 +123,61 @@ export function registerBookRoutes(app: FastifyInstance, repo: LibraryRepository
       return saved ?? found;
     },
   );
+
+  app.get<{ Params: { id: string }; Querystring: { userId?: string } }>(
+    '/api/books/:id/details',
+    async (request, reply) => {
+      const details = await repo.getBookDetails(request.params.id, request.query.userId);
+      if (!details) {
+        return reply.status(404).send({ error: 'Livro não encontrado no catálogo.' });
+      }
+      return details;
+    },
+  );
+
+  app.post('/api/books/ensure', async (request, reply) => {
+    const parsed = ensureBookSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Dados do livro inválidos.' });
+    }
+    const book = await repo.ensureCatalogBook(parsed.data);
+    warmCoverCache(book.coverUrl);
+    return book;
+  });
+
+  app.post('/api/books/hydrate-covers', async () => {
+    const missing = await repo.listBooksMissingCover(24);
+    let updated = 0;
+
+    for (const book of missing) {
+      try {
+        let coverUrl: string | undefined;
+
+        if (book.isbn13) {
+          const isbnRes = await lookupBookByIsbn(book.isbn13);
+          coverUrl = isbnRes?.coverUrl;
+        }
+
+        if (!coverUrl) {
+          const online = await searchBooksOnline(`${book.title} ${book.author}`);
+          coverUrl = online.find((o) => Boolean(o.coverUrl))?.coverUrl;
+        }
+
+        if (coverUrl) {
+          // Valida que é uma imagem real (>= 1KB, não GIF transparente) antes de gravar no banco
+          const cached = await fetchProxiedCover(coverUrl);
+          if (cached) {
+            await repo.updateBookCover(book.id, coverUrl);
+            updated += 1;
+          }
+        }
+      } catch {
+        // segue para o próximo
+      }
+    }
+
+    return { checked: missing.length, updated };
+  });
 
   app.get<{ Querystring: { url?: string } }>('/api/books/cover-proxy', async (request, reply) => {
     const rawUrl = request.query.url?.trim() ?? '';

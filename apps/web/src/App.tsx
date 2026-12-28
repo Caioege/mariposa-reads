@@ -33,19 +33,17 @@ import {
 import { BottomNav } from './components/BottomNav';
 import type { AppTab } from './components/BottomNav';
 import { HomeTab } from './components/HomeTab';
+import { FeedTab } from './components/FeedTab';
+import { ExploreTab } from './components/ExploreTab';
 import { ProfileShelfTab } from './components/ProfileShelfTab';
-import { ImportHubTab } from './components/ImportHubTab';
-import { BrandSystemTab } from './components/BrandSystemTab';
-import { BookDetailSheet } from './components/BookDetailSheet';
+import { MoreTab } from './components/MoreTab';
+import { BookProfileSheet } from './components/BookProfileSheet';
 import { ShareCardStudio } from './components/ShareCardStudio';
-import { SearchAddSheet } from './components/SearchAddSheet';
 import { ReadingTimerSheet } from './components/ReadingTimerSheet';
 import { StatsRetrospectiveSheet } from './components/StatsRetrospectiveSheet';
 import { AuthSheet } from './components/AuthSheet';
 import { EditProfileSheet } from './components/EditProfileSheet';
 import { ShelfEditorSheet } from './components/ShelfEditorSheet';
-
-const VALID_TABS: AppTab[] = ['home', 'shelf', 'import', 'brand'];
 
 const FALLBACK_USER: UserProfile = {
   id: 'u-caio',
@@ -63,17 +61,31 @@ function readInitialQueryParams() {
   if (typeof window === 'undefined') {
     return {
       tab: 'home' as AppTab,
+      moreSection: 'import' as 'import' | 'brand',
       theme: 'dark' as 'dark' | 'light',
       studio: false,
       bare: false,
     };
   }
   const params = new URLSearchParams(window.location.search);
-  const rawTab = params.get('tab') as AppTab | null;
-  const rawTheme = params.get('theme');
+  const rawTab = params.get('tab');
+  let tab: AppTab = 'home';
+  let moreSection: 'import' | 'brand' = 'import';
+  if (rawTab === 'feed') tab = 'feed';
+  else if (rawTab === 'explore' || rawTab === 'search') tab = 'explore';
+  else if (rawTab === 'shelf') tab = 'shelf';
+  else if (rawTab === 'brand') {
+    tab = 'more';
+    moreSection = 'brand';
+  } else if (rawTab === 'import' || rawTab === 'more') {
+    tab = 'more';
+    moreSection = 'import';
+  }
+
   return {
-    tab: rawTab && VALID_TABS.includes(rawTab) ? rawTab : ('home' as AppTab),
-    theme: rawTheme === 'light' ? ('light' as const) : ('dark' as const),
+    tab,
+    moreSection,
+    theme: params.get('theme') === 'light' ? ('light' as const) : ('dark' as const),
     studio: params.get('studio') === '1',
     bare: params.get('bare') === '1',
   };
@@ -93,9 +105,9 @@ export const App: React.FC = () => {
   const [shelves, setShelves] = useState<CustomShelf[]>([]);
   const [buddyReads, setBuddyReads] = useState<BuddyRead[]>([INITIAL_BUDDY_READ]);
 
-  const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
+  // Unified full book profile modal (by bookId / isbn)
+  const [activeBookId, setActiveBookId] = useState<string | null>(null);
   const [timerBook, setTimerBook] = useState<UserBook | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
@@ -178,8 +190,6 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const selectedBook = books.find((b) => b.id === selectedBookId) ?? null;
-
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   const handleSwitchUser = async (userId: string) => {
@@ -192,7 +202,6 @@ export const App: React.FC = () => {
     const created = await addBookToLibrary({ ...payload, userId: currentUser.id });
     setToast(`“${created.book.title}” adicionado à estante!`);
     await refreshLibrary(currentUser.id);
-    setActiveTab('shelf');
   };
 
   const handlePatchBook = async (userBookId: string, patch: UpdateUserBookPayload) => {
@@ -321,7 +330,7 @@ export const App: React.FC = () => {
         users.slice(0, 2).map((u) => u.id),
       );
       await refreshLibrary(currentUser.id);
-      setSelectedBookId(null);
+      setActiveBookId(null);
       setActiveTab('home');
       setToast('Leitura a Dois ativada! Progresso sincronizado.');
     } catch (err) {
@@ -358,9 +367,9 @@ export const App: React.FC = () => {
     }
   };
 
-  const openCardStudio = (bookId?: string) => {
-    setSelectedBookId(null);
-    setCardStudioBookId(bookId ?? books[0]?.id);
+  const openCardStudio = (userBookId?: string) => {
+    setActiveBookId(null);
+    setCardStudioBookId(userBookId ?? books[0]?.id);
     setCardStudioOpen(true);
   };
 
@@ -405,13 +414,29 @@ export const App: React.FC = () => {
               health={health}
               books={books}
               buddyReads={buddyReads}
-              onSelectBook={(item) => setSelectedBookId(item.id)}
+              onSelectBook={(item) => setActiveBookId(item.bookId)}
               onQuickProgress={handleQuickProgress}
               onOpenTimer={(item) => setTimerBook(item)}
               onOpenStats={() => setStatsOpen(true)}
               onOpenAuth={() => setAuthOpen(true)}
-              onOpenSearch={() => setSearchOpen(true)}
+              onOpenSearch={() => setActiveTab('explore')}
               onGoToShelf={() => setActiveTab('shelf')}
+            />
+          )}
+
+          {activeTab === 'feed' && (
+            <FeedTab
+              user={currentUser}
+              onOpenBook={(bookId) => setActiveBookId(bookId)}
+              onToast={(msg) => setToast(msg)}
+            />
+          )}
+
+          {activeTab === 'explore' && (
+            <ExploreTab
+              onOpenBook={(bookId) => setActiveBookId(bookId)}
+              onQuickAdd={handleAddBook}
+              onToast={(msg) => setToast(msg)}
             />
           )}
 
@@ -420,9 +445,9 @@ export const App: React.FC = () => {
               user={currentUser}
               books={books}
               shelves={shelves}
-              onSelectBook={(item) => setSelectedBookId(item.id)}
+              onSelectBook={(item) => setActiveBookId(item.bookId)}
               onOpenCardStudio={openCardStudio}
-              onOpenSearch={() => setSearchOpen(true)}
+              onOpenSearch={() => setActiveTab('explore')}
               onOpenEditProfile={() => setEditProfileOpen(true)}
               onOpenStats={() => setStatsOpen(true)}
               onOpenNewShelf={() => {
@@ -437,8 +462,11 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'import' && (
-            <ImportHubTab
+          {activeTab === 'more' && (
+            <MoreTab
+              initialSection={initialParams.moreSection}
+              theme={theme}
+              onToggleTheme={toggleTheme}
               userId={currentUser.id}
               onLibraryReplaced={(lib) => {
                 applyLibrary(lib);
@@ -447,45 +475,28 @@ export const App: React.FC = () => {
               onToast={(msg) => setToast(msg)}
             />
           )}
-
-          {activeTab === 'brand' && (
-            <BrandSystemTab
-              theme={theme}
-              onToggleTheme={toggleTheme}
-              onToast={(msg) => setToast(msg)}
-            />
-          )}
         </main>
 
-        <BottomNav
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          onOpenCardStudio={() => openCardStudio(books[0]?.id)}
-        />
+        <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
 
-        {searchOpen && (
-          <SearchAddSheet
-            onClose={() => setSearchOpen(false)}
-            onAddBook={handleAddBook}
-            onToast={(msg) => setToast(msg)}
-          />
-        )}
-
-        {selectedBook && (
-          <BookDetailSheet
-            item={selectedBook}
+        {activeBookId && (
+          <BookProfileSheet
+            bookId={activeBookId}
+            currentUser={currentUser}
             shelves={shelves}
-            onClose={() => setSelectedBookId(null)}
+            onClose={() => setActiveBookId(null)}
+            onAddBook={handleAddBook}
             onPatch={handlePatchBook}
             onAddNote={handleAddNote}
             onToggleShelf={handleToggleShelf}
             onStartBuddyRead={handleStartBuddyRead}
             onOpenTimer={(item) => {
-              setSelectedBookId(null);
+              setActiveBookId(null);
               setTimerBook(item);
             }}
             onDelete={handleDeleteBook}
             onCreateCard={(item) => openCardStudio(item.id)}
+            onToast={(msg) => setToast(msg)}
           />
         )}
 

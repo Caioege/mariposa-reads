@@ -40,6 +40,7 @@ const updateBookSchema = z.object({
   isFavorite: z.boolean().optional(),
   favoriteRank: z.number().int().min(1).max(4).nullable().optional(),
   review: z.string().max(4000).nullable().optional(),
+  reviewHasSpoiler: z.boolean().optional(),
   spineColor: z.string().max(16).optional(),
   spineAccent: z.string().max(16).optional(),
   coverUrl: z.string().max(1000).nullable().optional(),

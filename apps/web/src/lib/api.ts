@@ -2,15 +2,22 @@ import type {
   AddBookPayload,
   ApiHealth,
   AuthResponse,
+  Book,
+  BookDetailsResponse,
   BookSearchResult,
   BuddyRead,
   CustomShelf,
+  FeedCommentItem,
+  FeedFilter,
+  FeedItem,
+  FeedTargetType,
   HardcoverStatus,
   ImportResultSummary,
   LibraryResponse,
   OAuthProvidersConfig,
   ReadingNote,
   ReadingStatsResponse,
+  TrendingBookItem,
   UpdateUserBookPayload,
   UserBook,
   UserProfile,
@@ -351,5 +358,65 @@ export async function syncHardcover(
   return requestJson('/api/integrations/hardcover/sync', {
     method: 'POST',
     body: JSON.stringify({ userId }),
+  });
+}
+
+export async function getTrendingBooks(): Promise<TrendingBookItem[]> {
+  const data = await requestJson<{ books: TrendingBookItem[] }>('/api/books/trending');
+  return data.books;
+}
+
+export async function getBookDetails(
+  bookIdOrIsbn: string,
+  userId?: string,
+): Promise<BookDetailsResponse> {
+  const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+  return requestJson<BookDetailsResponse>(
+    `/api/books/${encodeURIComponent(bookIdOrIsbn)}/details${q}`,
+  );
+}
+
+export async function ensureCatalogBook(book: BookSearchResult): Promise<Book> {
+  return requestJson<Book>('/api/books/ensure', {
+    method: 'POST',
+    body: JSON.stringify(book),
+  });
+}
+
+export async function hydrateMissingCovers(): Promise<{ checked: number; updated: number }> {
+  return requestJson('/api/books/hydrate-covers', { method: 'POST' });
+}
+
+export async function getFeed(
+  userId: string | undefined,
+  filter: FeedFilter = 'all',
+): Promise<FeedItem[]> {
+  const params = new URLSearchParams({ filter });
+  if (userId) params.set('userId', userId);
+  const data = await requestJson<{ items: FeedItem[] }>(`/api/feed?${params.toString()}`);
+  return data.items;
+}
+
+export async function toggleFeedLike(payload: {
+  userId?: string;
+  targetType: FeedTargetType;
+  targetId: string;
+}): Promise<{ liked: boolean; likesCount: number }> {
+  return requestJson('/api/feed/like', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function addFeedComment(payload: {
+  userId?: string;
+  targetType: FeedTargetType;
+  targetId: string;
+  content: string;
+  hasSpoiler?: boolean;
+}): Promise<FeedCommentItem> {
+  return requestJson<FeedCommentItem>('/api/feed/comment', {
+    method: 'POST',
+    body: JSON.stringify(payload),
   });
 }

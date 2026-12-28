@@ -8,10 +8,17 @@ import {
 } from '@mariposa/shared';
 import type {
   AddBookPayload,
+  Book,
+  BookDetailsResponse,
   BookSearchResult,
   BuddyRead,
   BuddyReadNoteItem,
   CustomShelf,
+  FeedActor,
+  FeedCommentItem,
+  FeedFilter,
+  FeedItem,
+  FeedTargetType,
   HardcoverStatus,
   ImportPreviewRow,
   ImportResultSummary,
@@ -19,6 +26,7 @@ import type {
   LibraryResponse,
   ReadingNote,
   ReadingStatsResponse,
+  TrendingBookItem,
   UpdateUserBookPayload,
   UserBook,
   UserProfile,
@@ -976,5 +984,193 @@ export class MemoryLibraryRepository implements LibraryRepository {
     if (existing) {
       existing.lastSyncedAt = new Date().toISOString();
     }
+  }
+
+  private toActor(user: UserProfile): FeedActor {
+    return {
+      id: user.id,
+      name: user.name,
+      handle: user.handle,
+      initials: user.initials,
+      accentColor: user.accentColor,
+    };
+  }
+
+  async getBookDetails(
+    bookIdOrIsbn: string,
+    viewerUserId?: string,
+  ): Promise<BookDetailsResponse | null> {
+    const viewer = this.resolveUser(viewerUserId);
+    let foundBook: Book | null = null;
+
+    for (const shelf of this.booksByUser.values()) {
+      const hit = shelf.find(
+        (ub) => ub.bookId === bookIdOrIsbn || ub.book.isbn13 === bookIdOrIsbn,
+      );
+      if (hit) {
+        foundBook = hit.book;
+        break;
+      }
+    }
+    if (!foundBook) return null;
+
+    const myUb = (this.booksByUser.get(viewer.id) ?? []).find(
+      (ub) => ub.bookId === foundBook!.id,
+    );
+
+    const allMatches: Array<{ user: UserProfile; ub: UserBook }> = [];
+    for (const user of this.users) {
+      const ub = (this.booksByUser.get(user.id) ?? []).find(
+        (x) => x.bookId === foundBook!.id,
+      );
+      if (ub) allMatches.push({ user, ub });
+    }
+
+    const ratings = allMatches
+      .map((m) => m.ub.rating)
+      .filter((r): r is number => typeof r === 'number' && r > 0);
+    const averageRating =
+      ratings.length > 0
+        ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10
+        : null;
+
+    const ratingDistribution = [5, 4, 3, 2, 1].map((stars) => ({
+      stars,
+      count: ratings.filter((r) => Math.round(r) === stars).length,
+    }));
+
+    return {
+      book: foundBook,
+      averageRating,
+      ratingsCount: ratings.length,
+      readersCount: allMatches.length,
+      readingNowCount: allMatches.filter((m) => m.ub.status === 'reading').length,
+      ratingDistribution,
+      reviews: allMatches
+        .filter((m) => Boolean(m.ub.review))
+        .map((m) => ({
+          userBookId: m.ub.id,
+          author: this.toActor(m.user),
+          rating: m.ub.rating,
+          review: m.ub.review!,
+          hasSpoiler: Boolean(m.ub.reviewHasSpoiler),
+          finishedAt: m.ub.finishedAt,
+          updatedAt: m.ub.finishedAt ?? new Date().toISOString().slice(0, 10),
+          likesCount: 0,
+          likedByMe: false,
+          comments: [],
+        })),
+      myUserBook: myUb ?? null,
+      mySessions: [],
+    };
+  }
+
+  async ensureCatalogBook(book: BookSearchResult): Promise<Book> {
+    await this.upsertCatalogBooks([book]);
+    return {
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      pages: book.pages,
+      year: book.year,
+      publisher: book.publisher,
+      isbn13: book.isbn13,
+      isbn10: book.isbn10,
+      coverUrl: book.coverUrl,
+      externalSource: book.source,
+      externalId: book.externalId,
+      genres: book.genres,
+      synopsis: book.synopsis,
+      spineColor: book.spineColor,
+      spineAccent: book.spineAccent,
+      spineTextColor: book.spineTextColor,
+      coverSecondary: book.coverSecondary,
+      coverMotif: book.coverMotif,
+    };
+  }
+
+  async getTrendingBooks(): Promise<TrendingBookItem[]> {
+    const first = this.booksByUser.get(this.users[0].id) ?? [];
+    return first.slice(0, 10).map((ub) => ({
+      id: ub.book.id,
+      title: ub.book.title,
+      author: ub.book.author,
+      isbn13: ub.book.isbn13,
+      pages: ub.book.pages,
+      year: ub.book.year,
+      publisher: ub.book.publisher,
+      synopsis: ub.book.synopsis,
+      coverUrl: ub.book.coverUrl,
+      genres: ub.book.genres,
+      source: 'local',
+      spineColor: ub.book.spineColor,
+      spineAccent: ub.book.spineAccent,
+      spineTextColor: ub.book.spineTextColor,
+      coverSecondary: ub.book.coverSecondary,
+      coverMotif: ub.book.coverMotif,
+      averageRating: ub.rating,
+      readersCount: 1,
+      reviewsCount: ub.review ? 1 : 0,
+    }));
+  }
+
+  async getFeed(_viewerUserId: string | undefined, filter: FeedFilter): Promise<FeedItem[]> {
+    const items: FeedItem[] = [];
+    for (const user of this.users) {
+      const shelf = this.booksByUser.get(user.id) ?? [];
+      for (const ub of shelf) {
+        if (ub.review && (filter === 'all' || filter === 'reviews')) {
+          items.push({
+            id: `REVIEW:${ub.id}`,
+            targetType: 'REVIEW',
+            targetId: ub.id,
+            kind: 'review',
+            createdAt: ub.finishedAt ?? new Date().toISOString(),
+            actor: this.toActor(user),
+            book: ub.book,
+            rating: ub.rating,
+            text: ub.review,
+            hasSpoiler: Boolean(ub.reviewHasSpoiler),
+            likesCount: 0,
+            likedByMe: false,
+            comments: [],
+          });
+        }
+      }
+    }
+    return items.slice(0, 30);
+  }
+
+  async toggleFeedLike(
+    _userId: string | undefined,
+    _targetType: FeedTargetType,
+    _targetId: string,
+  ): Promise<{ liked: boolean; likesCount: number }> {
+    return { liked: true, likesCount: 1 };
+  }
+
+  async addFeedComment(
+    userId: string | undefined,
+    _targetType: FeedTargetType,
+    _targetId: string,
+    content: string,
+    hasSpoiler: boolean,
+  ): Promise<FeedCommentItem> {
+    const user = this.resolveUser(userId);
+    return {
+      id: `cmt-${Date.now()}`,
+      author: this.toActor(user),
+      content,
+      hasSpoiler,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  async listBooksMissingCover(): Promise<Book[]> {
+    return [];
+  }
+
+  async updateBookCover(): Promise<void> {
+    // noop em memória
   }
 }

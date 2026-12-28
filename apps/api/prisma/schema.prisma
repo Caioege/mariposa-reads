@@ -46,6 +46,12 @@ enum OAuthProvider {
   APPLE
 }
 
+enum FeedTargetType {
+  REVIEW
+  SESSION
+  NOTE
+}
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -67,6 +73,36 @@ model User {
   importJobs          ImportJob[]
   externalConnections ExternalConnection[]
   authAccounts        AuthAccount[]
+  feedLikes           FeedLike[]
+  feedComments        FeedComment[]
+}
+
+model FeedLike {
+  id         String         @id @default(cuid())
+  userId     String
+  targetType FeedTargetType
+  targetId   String         @db.VarChar(191)
+  createdAt  DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetType, targetId])
+  @@index([targetType, targetId])
+}
+
+model FeedComment {
+  id         String         @id @default(cuid())
+  userId     String
+  targetType FeedTargetType
+  targetId   String         @db.VarChar(191)
+  content    String         @db.Text
+  hasSpoiler Boolean        @default(false)
+  createdAt  DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([targetType, targetId])
+  @@index([userId])
 }
 
 model AuthAccount {
@@ -125,10 +161,11 @@ model UserBook {
   progressPct  Decimal       @default(0) @db.Decimal(5, 2)
   rating       Decimal?      @db.Decimal(2, 1) // 0.5 a 5.0
   readCount    Int           @default(0)
-  isFavorite   Boolean       @default(false)
-  favoriteRank Int? // 1..4 (Top 4 estilo Letterboxd)
-  review       String?       @db.Text
-  dnfReason    String?       @db.VarChar(200)
+  isFavorite       Boolean       @default(false)
+  favoriteRank     Int? // 1..4 (Top 4 estilo Letterboxd)
+  review           String?       @db.Text
+  reviewHasSpoiler Boolean       @default(false)
+  dnfReason        String?       @db.VarChar(200)
   moods        Json?
   spineColor   String?       @db.VarChar(16) // Override pessoal
   spineAccent  String?       @db.VarChar(16)

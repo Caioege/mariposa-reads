@@ -1,19 +1,14 @@
 import React from 'react';
-import { Home, Library, Upload, Palette, Sparkles } from 'lucide-react';
+import { Flame, Home, Library, Search, SlidersHorizontal } from 'lucide-react';
 
-export type AppTab = 'home' | 'shelf' | 'import' | 'brand';
+export type AppTab = 'home' | 'feed' | 'explore' | 'shelf' | 'more';
 
 interface BottomNavProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
-  onOpenCardStudio: () => void;
 }
 
-export const BottomNav: React.FC<BottomNavProps> = ({
-  activeTab,
-  onSelectTab,
-  onOpenCardStudio,
-}) => {
+export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) => {
   return (
     <div className="bottom-nav-wrap">
       <nav className="bottom-nav" aria-label="Navegação principal">
@@ -28,6 +23,25 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
         <button
           type="button"
+          className={`nav-item ${activeTab === 'feed' ? 'active' : ''}`}
+          onClick={() => onSelectTab('feed')}
+        >
+          <Flame size={19} strokeWidth={2} />
+          <span>Feed</span>
+        </button>
+
+        <button
+          type="button"
+          className="nav-fab"
+          onClick={() => onSelectTab('explore')}
+          aria-label="Explorar e buscar livros"
+          title="Explorar livros"
+        >
+          <Search size={21} strokeWidth={2.4} />
+        </button>
+
+        <button
+          type="button"
           className={`nav-item ${activeTab === 'shelf' ? 'active' : ''}`}
           onClick={() => onSelectTab('shelf')}
         >
@@ -37,30 +51,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
         <button
           type="button"
-          className="nav-fab"
-          onClick={onOpenCardStudio}
-          aria-label="Criar card para Stories ou X"
-          title="Criar card compartilhável"
+          className={`nav-item ${activeTab === 'more' ? 'active' : ''}`}
+          onClick={() => onSelectTab('more')}
         >
-          <Sparkles size={21} strokeWidth={2.2} />
-        </button>
-
-        <button
-          type="button"
-          className={`nav-item ${activeTab === 'import' ? 'active' : ''}`}
-          onClick={() => onSelectTab('import')}
-        >
-          <Upload size={19} strokeWidth={2} />
-          <span>Importar</span>
-        </button>
-
-        <button
-          type="button"
-          className={`nav-item ${activeTab === 'brand' ? 'active' : ''}`}
-          onClick={() => onSelectTab('brand')}
-        >
-          <Palette size={19} strokeWidth={2} />
-          <span>Marca</span>
+          <SlidersHorizontal size={19} strokeWidth={2} />
+          <span>Mais</span>
         </button>
       </nav>
     </div>

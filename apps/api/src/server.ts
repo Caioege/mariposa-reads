@@ -13,6 +13,7 @@ import { registerLibraryRoutes } from './routes/library';
 import { registerShelfRoutes } from './routes/shelves';
 import { registerStatsRoutes } from './routes/stats';
 import { registerImportRoutes } from './routes/imports';
+import { registerFeedRoutes } from './routes/feed';
 
 async function bootstrap() {
   const app = Fastify({ logger: false });
@@ -45,6 +46,7 @@ async function bootstrap() {
   registerLibraryRoutes(app, repo);
   registerShelfRoutes(app, repo);
   registerStatsRoutes(app, repo);
+  registerFeedRoutes(app, repo);
   registerImportRoutes(app, repo);
 
   const port = Number(process.env.PORT ?? 3333);

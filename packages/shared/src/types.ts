@@ -60,6 +60,7 @@ export interface UserBook {
   startedAt?: string;
   finishedAt?: string;
   review?: string;
+  reviewHasSpoiler?: boolean;
   quote?: string;
   notes: ReadingNote[];
 }
@@ -282,6 +283,7 @@ export interface UpdateUserBookPayload {
   isFavorite?: boolean;
   favoriteRank?: number | null;
   review?: string | null;
+  reviewHasSpoiler?: boolean;
   spineColor?: string;
   spineAccent?: string;
   coverUrl?: string | null;
@@ -295,4 +297,84 @@ export interface LibraryResponse {
   books: UserBook[];
   shelves: CustomShelf[];
   buddyReads: BuddyRead[];
+}
+
+export type FeedTargetType = 'REVIEW' | 'SESSION' | 'NOTE';
+
+export type FeedFilter = 'all' | 'reviews' | 'quotes' | 'progress' | 'history';
+
+export interface FeedActor {
+  id: string;
+  name: string;
+  handle: string;
+  initials: string;
+  accentColor: string;
+}
+
+export interface FeedCommentItem {
+  id: string;
+  author: FeedActor;
+  content: string;
+  hasSpoiler: boolean;
+  createdAt: string;
+}
+
+export interface FeedItem {
+  id: string;
+  targetType: FeedTargetType;
+  targetId: string;
+  kind: 'review' | 'finished' | 'progress' | 'quote';
+  createdAt: string;
+  actor: FeedActor;
+  book: Book;
+  rating?: number | null;
+  text?: string;
+  hasSpoiler: boolean;
+  startPage?: number;
+  endPage?: number;
+  durationMinutes?: number;
+  page?: number;
+  likesCount: number;
+  likedByMe: boolean;
+  comments: FeedCommentItem[];
+}
+
+export interface ReadingSessionItem {
+  id: string;
+  startPage: number;
+  endPage: number;
+  durationMinutes?: number;
+  note?: string;
+  readAt: string;
+}
+
+export interface CommunityReview {
+  userBookId: string;
+  author: FeedActor;
+  rating: number | null;
+  review: string;
+  hasSpoiler: boolean;
+  finishedAt?: string;
+  updatedAt: string;
+  likesCount: number;
+  likedByMe: boolean;
+  comments: FeedCommentItem[];
+}
+
+export interface BookDetailsResponse {
+  book: Book;
+  averageRating: number | null;
+  ratingsCount: number;
+  readersCount: number;
+  readingNowCount: number;
+  ratingDistribution: { stars: number; count: number }[];
+  reviews: CommunityReview[];
+  myUserBook: UserBook | null;
+  mySessions: ReadingSessionItem[];
+}
+
+export interface TrendingBookItem extends BookSearchResult {
+  averageRating: number | null;
+  readersCount: number;
+  reviewsCount: number;
 }
