@@ -27,6 +27,7 @@ const SUGGESTIONS = [
 const SOURCE_LABELS: Record<BookSearchResult['source'], string> = {
   local: 'Já no acervo',
   brasilapi: 'BrasilAPI',
+  apple: 'Apple Books',
   google: 'Google Books',
   openlibrary: 'Open Library',
   hybrid: 'BrasilAPI + Google',

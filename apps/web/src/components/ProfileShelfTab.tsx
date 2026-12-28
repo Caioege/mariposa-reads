@@ -263,7 +263,9 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
             <div className="stat-label">Lidos</div>
           </div>
           <div className="stat-box">
-            <div className="stat-value tabular">{(pagesTotal / 1000).toFixed(1)}k</div>
+            <div className="stat-value tabular">
+              {pagesTotal >= 1000 ? `${(pagesTotal / 1000).toFixed(1)}k` : String(pagesTotal)}
+            </div>
             <div className="stat-label">Páginas</div>
           </div>
           <button
@@ -312,7 +314,11 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
           <span className="section-subtitle">
             {activeFilter === 'stacked'
               ? `${orderedCustomShelves.length} personalizada(s) · ${predefinedRows.length} padrão`
-              : `${filteredBooks.length} livros · toque numa lombada`}
+              : activeFilter === 'authors'
+                ? `${authorsMap.length} ${authorsMap.length === 1 ? 'autor' : 'autores'} na estante`
+                : activeFilter === 'monthly'
+                  ? `${monthlyGroups.length} ${monthlyGroups.length === 1 ? 'mês' : 'meses'} com leituras`
+                  : `${filteredBooks.length} ${filteredBooks.length === 1 ? 'livro' : 'livros'} · toque numa lombada`}
           </span>
         </div>
 
@@ -344,7 +350,7 @@ export const ProfileShelfTab: React.FC<ProfileShelfTabProps> = ({
             <FolderPlus size={14} color="var(--accent-amber)" />
             Nova
           </button>
-          {activeFilter !== 'stacked' && (
+          {activeFilter !== 'stacked' && activeFilter !== 'authors' && activeFilter !== 'monthly' && (
             <div
               style={{
                 display: 'inline-flex',

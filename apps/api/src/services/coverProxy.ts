@@ -75,7 +75,8 @@ export function isAllowedCoverUrl(rawUrl: string): URL | null {
   }
 
   const host = parsed.hostname.toLowerCase();
-  if (!ALLOWED_COVER_HOSTS.has(host)) {
+  const isAppleCdn = /^is\d+-ssl\.mzstatic\.com$/.test(host) || host.endsWith('.mzstatic.com');
+  if (!ALLOWED_COVER_HOSTS.has(host) && !isAppleCdn) {
     return null;
   }
 
@@ -128,14 +129,11 @@ async function writeToDisk(
   }
 }
 
-async function downloadAndCache(
-  key: string,
-  url: URL,
-): Promise<ProxiedCoverResult | null> {
+async function fetchImageBytes(targetUrl: string): Promise<{ buffer: Buffer; contentType: string } | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 6000);
   try {
-    const response = await fetch(url.toString(), {
+    const response = await fetch(targetUrl, {
       signal: controller.signal,
       headers: {
         'User-Agent': 'MariposaReads/0.2 (cover-proxy-cache)',
@@ -153,25 +151,42 @@ async function downloadAndCache(
       return null;
     }
 
-    const buffer = Buffer.from(arrayBuf);
-    const entry: CachedCoverEntry = {
-      buffer,
-      contentType,
-      etag: makeEtag(buffer),
-    };
-
-    setMemoryEntry(key, entry);
-    await writeToDisk(key, url.toString(), entry);
-
-    return {
-      ...entry,
-      cacheStatus: 'MISS',
-    };
+    return { buffer: Buffer.from(arrayBuf), contentType };
   } catch {
     return null;
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function downloadAndCache(
+  key: string,
+  url: URL,
+): Promise<ProxiedCoverResult | null> {
+  const rawUrl = url.toString();
+  let downloaded = await fetchImageBytes(rawUrl);
+
+  // Google Books às vezes não possui zoom=2 e retorna placeholder ou 404; faz fallback para zoom=1
+  if (!downloaded && rawUrl.includes('books.google.com') && rawUrl.includes('zoom=2')) {
+    const fallbackUrl = rawUrl.replace('zoom=2', 'zoom=1');
+    downloaded = await fetchImageBytes(fallbackUrl);
+  }
+
+  if (!downloaded) return null;
+
+  const entry: CachedCoverEntry = {
+    buffer: downloaded.buffer,
+    contentType: downloaded.contentType,
+    etag: makeEtag(downloaded.buffer),
+  };
+
+  setMemoryEntry(key, entry);
+  await writeToDisk(key, rawUrl, entry);
+
+  return {
+    ...entry,
+    cacheStatus: 'MISS',
+  };
 }
 
 export async function fetchProxiedCover(

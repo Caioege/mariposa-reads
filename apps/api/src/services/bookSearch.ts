@@ -56,7 +56,33 @@ interface OpenLibrarySearchResponse {
   }>;
 }
 
+interface AppleBooksResponse {
+  results?: Array<{
+    trackId?: number;
+    trackName?: string;
+    artistName?: string;
+    description?: string;
+    releaseDate?: string;
+    genres?: string[];
+    artworkUrl100?: string;
+    artworkUrl60?: string;
+  }>;
+}
+
 const REQUEST_TIMEOUT_MS = 5500;
+
+export function cleanCatalogText(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .normalize('NFC')
+    .replace(/[\u0000-\u001F\u007F-\u009F\uFFFD]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isSpeculativeOpenLibraryCover(url?: string): boolean {
+  return Boolean(url && url.includes('covers.openlibrary.org/b/isbn/'));
+}
 
 async function fetchJsonWithTimeout<T>(url: string): Promise<T | null> {
   const controller = new AbortController();
@@ -88,6 +114,14 @@ function normalizeGoogleCoverUrl(raw?: string): string | undefined {
   return url;
 }
 
+function upgradeAppleCoverUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  return raw
+    .trim()
+    .replace(/^http:\/\//i, 'https://')
+    .replace(/\/\d+x\d+bb\.(jpg|jpeg|png)$/i, '/600x900bb.$1');
+}
+
 function extractYear(raw?: string): number {
   if (!raw) return new Date().getFullYear();
   const m = raw.match(/\d{4}/);
@@ -96,14 +130,58 @@ function extractYear(raw?: string): number {
 
 function cleanSynopsis(raw?: string): string {
   if (!raw) return '';
-  return raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return raw
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function mapAppleItem(
+  item: NonNullable<AppleBooksResponse['results']>[number],
+): BookSearchResult | null {
+  const title = cleanCatalogText(item.trackName);
+  if (!title) return null;
+  const author = cleanCatalogText(item.artistName) || 'Autor desconhecido';
+  const coverUrl = upgradeAppleCoverUrl(item.artworkUrl100 ?? item.artworkUrl60);
+  const genres = (item.genres ?? [])
+    .map((g) => cleanCatalogText(g))
+    .filter((g) => g && g.toLowerCase() !== 'livros' && g.toLowerCase() !== 'books')
+    .slice(0, 3);
+  const style = pickFallbackBookStyle(`${title}:${author}`);
+
+  return {
+    id: `apple-${item.trackId ?? buildMatchHash(title, author)}`,
+    title,
+    author,
+    pages: 260,
+    year: extractYear(item.releaseDate),
+    publisher: 'Editora não informada',
+    synopsis: cleanSynopsis(item.description),
+    coverUrl,
+    genres,
+    source: 'apple',
+    externalId: item.trackId ? String(item.trackId) : undefined,
+    ...style,
+  };
 }
 
 function mapGoogleItem(item: NonNullable<GoogleBooksResponse['items']>[number]): BookSearchResult | null {
   const info = item.volumeInfo;
   if (!info?.title) return null;
-  const title = info.subtitle ? `${info.title}: ${info.subtitle}` : info.title;
-  const author = info.authors?.length ? info.authors.join(', ') : 'Autor desconhecido';
+  const rawTitle = info.subtitle ? `${info.title}: ${info.subtitle}` : info.title;
+  const title = cleanCatalogText(rawTitle);
+  if (!title) return null;
+  const author = info.authors?.length
+    ? cleanCatalogText(info.authors.join(', '))
+    : 'Autor desconhecido';
   const ids = info.industryIdentifiers ?? [];
   const isbn13 = ids.find((i) => i.type === 'ISBN_13')?.identifier;
   const isbn10 = ids.find((i) => i.type === 'ISBN_10')?.identifier;
@@ -124,7 +202,7 @@ function mapGoogleItem(item: NonNullable<GoogleBooksResponse['items']>[number]):
     isbn10: isbn10 ? normalizeIsbn(isbn10) ?? undefined : undefined,
     pages: info.pageCount && info.pageCount > 0 ? info.pageCount : 250,
     year: extractYear(info.publishedDate),
-    publisher: info.publisher ?? 'Editora não informada',
+    publisher: cleanCatalogText(info.publisher) || 'Editora não informada',
     synopsis: cleanSynopsis(info.description),
     coverUrl,
     genres: (info.categories ?? []).slice(0, 3),
@@ -135,26 +213,28 @@ function mapGoogleItem(item: NonNullable<GoogleBooksResponse['items']>[number]):
 }
 
 function mapOpenLibraryDoc(doc: NonNullable<OpenLibrarySearchResponse['docs']>[number]): BookSearchResult | null {
-  if (!doc.title) return null;
-  const author = doc.author_name?.length ? doc.author_name.slice(0, 2).join(', ') : 'Autor desconhecido';
+  const title = cleanCatalogText(doc.title);
+  if (!title) return null;
+  const author = doc.author_name?.length
+    ? cleanCatalogText(doc.author_name.slice(0, 2).join(', '))
+    : 'Autor desconhecido';
   const isbn13 = doc.isbn?.find((i) => i.replace(/\D/g, '').length === 13);
   const isbn10 = doc.isbn?.find((i) => i.replace(/[^0-9Xx]/g, '').length === 10);
+  // Só usa capa da Open Library quando cover_i existe de verdade (evita URLs /b/isbn/ que retornam 404)
   const coverUrl = doc.cover_i
     ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg?default=false`
-    : isbn13
-      ? `https://covers.openlibrary.org/b/isbn/${isbn13}-L.jpg?default=false`
-      : undefined;
-  const style = pickFallbackBookStyle(`${doc.title}:${author}`);
+    : undefined;
+  const style = pickFallbackBookStyle(`${title}:${author}`);
 
   return {
-    id: `ol-${(doc.key ?? doc.title).replace(/[^a-zA-Z0-9_-]/g, '')}`,
-    title: doc.title,
+    id: `ol-${(doc.key ?? title).replace(/[^a-zA-Z0-9_-]/g, '')}`,
+    title,
     author,
     isbn13: isbn13 ? normalizeIsbn(isbn13) ?? undefined : undefined,
     isbn10: isbn10 ? normalizeIsbn(isbn10) ?? undefined : undefined,
     pages: doc.number_of_pages_median && doc.number_of_pages_median > 0 ? doc.number_of_pages_median : 260,
     year: doc.first_publish_year ?? new Date().getFullYear(),
-    publisher: doc.publisher?.[0] ?? 'Editora não informada',
+    publisher: cleanCatalogText(doc.publisher?.[0]) || 'Editora não informada',
     synopsis: '',
     coverUrl,
     genres: (doc.subject ?? []).slice(0, 3),
@@ -162,6 +242,17 @@ function mapOpenLibraryDoc(doc: NonNullable<OpenLibrarySearchResponse['docs']>[n
     externalId: doc.key,
     ...style,
   };
+}
+
+async function fetchAppleBooks(query: string, limit = 10): Promise<BookSearchResult[]> {
+  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
+    query,
+  )}&media=ebook&country=br&limit=${limit}`;
+  const data = await fetchJsonWithTimeout<AppleBooksResponse>(url);
+  if (!data?.results) return [];
+  return data.results
+    .map(mapAppleItem)
+    .filter((item): item is BookSearchResult => item !== null);
 }
 
 async function fetchGoogleBooks(query: string, maxResults = 12): Promise<BookSearchResult[]> {
@@ -204,23 +295,39 @@ export async function lookupBookByIsbn(rawIsbn: string): Promise<BookSearchResul
   if (!brasilData?.title && !googleMatch) {
     // Fallback Open Library por ISBN
     const olItems = await fetchOpenLibrarySearch(`isbn:${isbn}`, 2);
-    return olItems[0] ?? null;
+    const olMatch = olItems[0] ?? null;
+    if (!olMatch) return null;
+    if (!olMatch.coverUrl || isSpeculativeOpenLibraryCover(olMatch.coverUrl)) {
+      const appleItems = await fetchAppleBooks(`${olMatch.title} ${olMatch.author}`, 3);
+      const appleCover = appleItems.find((a) => Boolean(a.coverUrl))?.coverUrl;
+      if (appleCover) olMatch.coverUrl = appleCover;
+    }
+    return olMatch;
   }
 
-  const title = brasilData?.title
-    ? brasilData.subtitle
-      ? `${brasilData.title}: ${brasilData.subtitle}`
-      : brasilData.title
-    : googleMatch?.title ?? 'Sem título';
+  const title = cleanCatalogText(
+    brasilData?.title
+      ? brasilData.subtitle
+        ? `${brasilData.title}: ${brasilData.subtitle}`
+        : brasilData.title
+      : googleMatch?.title ?? 'Sem título',
+  );
 
-  const author = brasilData?.authors?.length
-    ? brasilData.authors.join(', ')
-    : googleMatch?.author ?? 'Autor desconhecido';
+  const author = cleanCatalogText(
+    brasilData?.authors?.length
+      ? brasilData.authors.join(', ')
+      : googleMatch?.author ?? 'Autor desconhecido',
+  );
 
-  const coverUrl =
+  let coverUrl =
     brasilData?.cover_url?.replace(/^http:\/\//i, 'https://') ??
-    googleMatch?.coverUrl ??
-    `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
+    googleMatch?.coverUrl;
+
+  if (!coverUrl || isSpeculativeOpenLibraryCover(coverUrl)) {
+    const appleItems = await fetchAppleBooks(`${title} ${author}`, 3);
+    const appleCover = appleItems.find((a) => Boolean(a.coverUrl))?.coverUrl;
+    if (appleCover) coverUrl = appleCover;
+  }
 
   const style = pickFallbackBookStyle(`${title}:${author}`);
 
@@ -232,7 +339,7 @@ export async function lookupBookByIsbn(rawIsbn: string): Promise<BookSearchResul
     isbn10: isbn.length === 10 ? isbn : googleMatch?.isbn10,
     pages: brasilData?.page_count || googleMatch?.pages || 250,
     year: brasilData?.year || googleMatch?.year || new Date().getFullYear(),
-    publisher: brasilData?.publisher || googleMatch?.publisher || 'Editora brasileira',
+    publisher: cleanCatalogText(brasilData?.publisher) || googleMatch?.publisher || 'Editora brasileira',
     synopsis: cleanSynopsis(brasilData?.synopsis) || googleMatch?.synopsis || '',
     coverUrl,
     genres: brasilData?.subjects?.length
@@ -244,19 +351,44 @@ export async function lookupBookByIsbn(rawIsbn: string): Promise<BookSearchResul
   };
 }
 
+function pickBetterCover(current?: string, candidate?: string): string | undefined {
+  if (!current) return candidate;
+  if (!candidate) return current;
+  if (isSpeculativeOpenLibraryCover(current) && !isSpeculativeOpenLibraryCover(candidate)) {
+    return candidate;
+  }
+  return current;
+}
+
 function deduplicateBooks(items: BookSearchResult[]): BookSearchResult[] {
-  const seenIsbn = new Set<string>();
-  const seenHash = new Set<string>();
+  const byIsbn = new Map<string, BookSearchResult>();
+  const byHash = new Map<string, BookSearchResult>();
   const output: BookSearchResult[] = [];
 
   for (const item of items) {
     const hash = buildMatchHash(item.title, item.author);
-    if (item.isbn13 && seenIsbn.has(item.isbn13)) continue;
-    if (seenHash.has(hash)) continue;
+    const existing = (item.isbn13 ? byIsbn.get(item.isbn13) : undefined) ?? byHash.get(hash);
 
-    if (item.isbn13) seenIsbn.add(item.isbn13);
-    seenHash.add(hash);
-    output.push(item);
+    if (existing) {
+      existing.coverUrl = pickBetterCover(existing.coverUrl, item.coverUrl);
+      if (!existing.synopsis && item.synopsis) existing.synopsis = item.synopsis;
+      if (!existing.isbn13 && item.isbn13) existing.isbn13 = item.isbn13;
+      if (!existing.isbn10 && item.isbn10) existing.isbn10 = item.isbn10;
+      if (existing.pages <= 260 && item.pages > 260) existing.pages = item.pages;
+      if (existing.publisher === 'Editora não informada' && item.publisher !== 'Editora não informada') {
+        existing.publisher = item.publisher;
+      }
+      if ((!existing.genres || existing.genres.length === 0) && item.genres?.length) {
+        existing.genres = item.genres;
+      }
+      if (item.isbn13) byIsbn.set(item.isbn13, existing);
+      continue;
+    }
+
+    const cloned: BookSearchResult = { ...item };
+    if (cloned.isbn13) byIsbn.set(cloned.isbn13, cloned);
+    byHash.set(hash, cloned);
+    output.push(cloned);
   }
 
   return output;
@@ -272,13 +404,23 @@ export async function searchBooksOnline(rawQuery: string): Promise<BookSearchRes
     return found ? [found] : [];
   }
 
-  const googleResults = await fetchGoogleBooks(query, 12);
-  let combined = [...googleResults];
+  const [appleResults, googleResults] = await Promise.all([
+    fetchAppleBooks(query, 10),
+    fetchGoogleBooks(query, 10),
+  ]);
 
-  if (googleResults.length < 4) {
-    const olResults = await fetchOpenLibrarySearch(query, 8);
+  let combined = [...appleResults, ...googleResults];
+
+  if (combined.length < 4) {
+    const olResults = await fetchOpenLibrarySearch(query, 6);
     combined = [...combined, ...olResults];
   }
 
-  return deduplicateBooks(combined).slice(0, 16);
+  return deduplicateBooks(combined)
+    .sort((a, b) => {
+      const aHas = a.coverUrl && !isSpeculativeOpenLibraryCover(a.coverUrl) ? 1 : 0;
+      const bHas = b.coverUrl && !isSpeculativeOpenLibraryCover(b.coverUrl) ? 1 : 0;
+      return bHas - aHas;
+    })
+    .slice(0, 16);
 }

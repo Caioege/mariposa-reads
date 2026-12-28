@@ -23,7 +23,7 @@ const ensureBookSchema = z.object({
   synopsis: z.string(),
   coverUrl: z.string().optional(),
   genres: z.array(z.string()),
-  source: z.enum(['local', 'brasilapi', 'google', 'openlibrary', 'hybrid']),
+  source: z.enum(['local', 'brasilapi', 'apple', 'google', 'openlibrary', 'hybrid']),
   externalId: z.string().optional(),
   spineColor: z.string(),
   spineAccent: z.string(),
@@ -151,21 +151,28 @@ export function registerBookRoutes(app: FastifyInstance, repo: LibraryRepository
   app.post('/api/books/hydrate-covers', async (request, reply) => {
     const authUserId = requireAuth(request, reply);
     if (!authUserId) return;
-    const missing = await repo.listBooksMissingCover(24);
+    const missing = await repo.listBooksMissingCover(40);
     let updated = 0;
 
     for (const book of missing) {
       try {
         let coverUrl: string | undefined;
 
+        if (book.coverUrl && !book.coverUrl.includes('covers.openlibrary.org/b/isbn/')) {
+          const ok = await fetchProxiedCover(book.coverUrl);
+          if (ok) continue;
+        }
+
         if (book.isbn13) {
           const isbnRes = await lookupBookByIsbn(book.isbn13);
           coverUrl = isbnRes?.coverUrl;
         }
 
-        if (!coverUrl) {
+        if (!coverUrl || coverUrl.includes('covers.openlibrary.org/b/isbn/')) {
           const online = await searchBooksOnline(`${book.title} ${book.author}`);
-          coverUrl = online.find((o) => Boolean(o.coverUrl))?.coverUrl;
+          coverUrl = online.find(
+            (o) => Boolean(o.coverUrl) && !o.coverUrl!.includes('covers.openlibrary.org/b/isbn/'),
+          )?.coverUrl;
         }
 
         if (coverUrl) {

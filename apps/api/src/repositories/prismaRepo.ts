@@ -693,8 +693,18 @@ export class PrismaLibraryRepository implements LibraryRepository {
     const saved: BookSearchResult[] = [];
 
     for (const item of books) {
-      const safeTitle = item.title.trim().slice(0, 300);
-      const safeAuthor = item.author.trim().slice(0, 255);
+      const safeTitle = item.title
+        .normalize('NFC')
+        .replace(/[\u0000-\u001F\u007F-\u009F\uFFFD]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 300);
+      const safeAuthor = item.author
+        .normalize('NFC')
+        .replace(/[\u0000-\u001F\u007F-\u009F\uFFFD]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 255);
       if (!safeTitle) continue;
 
       const matchHash = buildMatchHash(safeTitle, safeAuthor);
@@ -716,12 +726,22 @@ export class PrismaLibraryRepository implements LibraryRepository {
         }
 
         if (existing) {
+          const dirtyTitle = /[\u0000-\u001F\u007F-\u009F\uFFFD]/.test(existing.title);
+          const dirtyAuthor = /[\u0000-\u001F\u007F-\u009F\uFFFD]/.test(existing.author);
+          const existingCoverWeak =
+            !existing.coverUrl || existing.coverUrl.includes('covers.openlibrary.org/b/isbn/');
+          const nextCover =
+            existingCoverWeak && safeCoverUrl && !safeCoverUrl.includes('covers.openlibrary.org/b/isbn/')
+              ? safeCoverUrl
+              : existing.coverUrl ?? safeCoverUrl;
           const updated = await this.prisma.book.update({
             where: { id: existing.id },
             data: {
+              title: dirtyTitle ? safeTitle : existing.title,
+              author: dirtyAuthor ? safeAuthor : existing.author,
               isbn13: existing.isbn13 ?? safeIsbn13,
               isbn10: existing.isbn10 ?? safeIsbn10,
-              coverUrl: existing.coverUrl ?? safeCoverUrl,
+              coverUrl: nextCover,
               synopsis: existing.synopsis || item.synopsis || null,
               publisher: existing.publisher ?? safePublisher,
               pages: existing.pages ?? (item.pages > 0 ? item.pages : null),

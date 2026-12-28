@@ -71,7 +71,14 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function getCoverProxyUrl(coverUrl?: string): string | undefined {
   if (!coverUrl) return undefined;
-  if (coverUrl.startsWith('/api/books/cover-proxy')) return coverUrl;
+  if (
+    coverUrl.startsWith('/api/') ||
+    coverUrl.startsWith('/') ||
+    coverUrl.startsWith('data:') ||
+    coverUrl.startsWith('blob:')
+  ) {
+    return coverUrl;
+  }
   return `/api/books/cover-proxy?url=${encodeURIComponent(coverUrl)}`;
 }
 

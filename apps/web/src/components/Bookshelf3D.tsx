@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { computeSpineMetrics } from '@mariposa/design-tokens';
 import type { UserBook } from '@mariposa/shared';
 import { getCoverProxyUrl } from '../lib/api';
@@ -34,6 +34,8 @@ export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
   bookendTheme = 'none',
   onSelectBook,
 }) => {
+  const [failedUrls, setFailedUrls] = useState<Record<string, true>>({});
+
   if (books.length === 0) {
     return (
       <div
@@ -101,7 +103,8 @@ export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
             {hasBookend && <ShelfBookend theme={bookendTheme} side="left" />}
             {rowBooks.map((item, idx) => {
               const metrics = computeSpineMetrics(item.book.pages, item.book.id);
-              const proxiedCover = getCoverProxyUrl(item.book.coverUrl);
+              const rawProxied = getCoverProxyUrl(item.book.coverUrl);
+              const proxiedCover = rawProxied && !failedUrls[rawProxied] ? rawProxied : undefined;
               const isLastOnPartialShelf =
                 !hasBookend &&
                 shelfIndex === shelves.length - 1 &&
@@ -167,7 +170,16 @@ export const Bookshelf3D: React.FC<Bookshelf3DProps> = ({
                   {/* Miniatura da capa real embutida na base da lombada */}
                   {proxiedCover ? (
                     <span className="spine-mini-cover">
-                      <img src={proxiedCover} alt="" loading="lazy" />
+                      <img
+                        src={proxiedCover}
+                        alt=""
+                        loading="lazy"
+                        onError={() =>
+                          setFailedUrls((prev) =>
+                            prev[proxiedCover] ? prev : { ...prev, [proxiedCover]: true },
+                          )
+                        }
+                      />
                     </span>
                   ) : (
                     <span

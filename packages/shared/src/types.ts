@@ -251,7 +251,7 @@ export interface BookSearchResult {
   synopsis: string;
   coverUrl?: string;
   genres: string[];
-  source: 'local' | 'brasilapi' | 'google' | 'openlibrary' | 'hybrid';
+  source: 'local' | 'brasilapi' | 'apple' | 'google' | 'openlibrary' | 'hybrid';
   externalId?: string;
   spineColor: string;
   spineAccent: string;

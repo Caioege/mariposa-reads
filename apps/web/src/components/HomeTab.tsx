@@ -308,7 +308,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
               {liveParticipantsCount > 0
-                ? `${liveParticipantsCount} leitor(es) focado(s) agora · entrar na sala`
+                ? `${liveParticipantsCount} ${liveParticipantsCount === 1 ? 'leitor focado agora' : 'leitores focados agora'} · entrar na sala`
                 : 'Inicie um sprint de 25 min com outros leitores'}
             </div>
           </div>

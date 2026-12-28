@@ -313,7 +313,7 @@ export const FeedTab: React.FC<FeedTabProps> = ({
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 700 }}>{reader.name}</div>
                     <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                      {reader.handle} · {reader.booksCount ?? 0} livros
+                      {reader.handle} · {reader.booksCount ?? 0} {(reader.booksCount ?? 0) === 1 ? 'livro' : 'livros'}
                     </div>
                   </div>
                   <button
@@ -405,7 +405,7 @@ export const FeedTab: React.FC<FeedTabProps> = ({
               </div>
 
               <div style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>{poll.totalVotes} voto(s)</span>
+                <span>{poll.totalVotes} {poll.totalVotes === 1 ? 'voto' : 'votos'}</span>
                 {poll.options.some((o) => o.bookId) && (
                   <span>Toque no livro em Explorar para ver a sinopse</span>
                 )}

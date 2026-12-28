@@ -556,6 +556,7 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
   border-radius: 3px 3px 1px 1px;
   overflow: hidden;
   transform-origin: bottom center;
@@ -591,10 +592,9 @@ button {
 }
 
 .spine-title {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   font-family: var(--font-display);
@@ -602,15 +602,17 @@ button {
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1.05;
+  text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-height: 108px;
-  margin-top: 8px;
-  padding: 4px 0;
+  max-height: 102px;
+  margin: 2px 0;
+  padding: 2px 0;
 }
 
 .spine-author {
+  flex-shrink: 0;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   font-family: var(--font-sans);
@@ -619,7 +621,8 @@ button {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.78;
-  max-height: 40px;
+  max-height: 36px;
+  margin-bottom: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -747,14 +750,14 @@ button {
 }
 
 .sheet-panel.sheet-expandable {
-  height: 82dvh;
-  max-height: 82dvh;
+  height: auto;
+  max-height: 84dvh;
 }
 
 .sheet-panel.expanded,
 .sheet-panel.sheet-expandable.expanded {
-  height: 97dvh;
-  max-height: 97dvh;
+  height: 96dvh;
+  max-height: 96dvh;
   border-radius: 18px 18px 0 0;
 }
 

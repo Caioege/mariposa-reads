@@ -148,11 +148,13 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
   const [openCommentsFor, setOpenCommentsFor] = useState<string | null>(null);
   const [coverExpanded, setCoverExpanded] = useState(false);
   const [lightboxImgFailed, setLightboxImgFailed] = useState(false);
+  const [failedSeriesIds, setFailedSeriesIds] = useState<Record<string, true>>({});
   const gesture = useSheetGesture({ onClose, expandable: true });
 
   useEffect(() => {
     setCoverExpanded(false);
     setLightboxImgFailed(false);
+    setFailedSeriesIds({});
   }, [bookId]);
 
   useEffect(() => {
@@ -422,7 +424,8 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                       {details.averageRating ? details.averageRating.toFixed(1) : '—'}
                     </span>
                     <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                      {details.readersCount} leitor(es) · {details.reviews.length} resenha(s)
+                      {details.readersCount} {details.readersCount === 1 ? 'leitor' : 'leitores'} ·{' '}
+                      {details.reviews.length} {details.reviews.length === 1 ? 'resenha' : 'resenhas'}
                     </span>
                   </div>
                 </div>
@@ -472,50 +475,82 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                   </div>
                 </div>
               ) : (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    flexWrap: 'nowrap',
+                    overflowX: 'auto',
+                    scrollbarWidth: 'none',
+                    marginBottom: 14,
+                    paddingBottom: 2,
+                  }}
+                >
                   <button
                     type="button"
                     className="btn-secondary"
                     style={{
-                      padding: '6px 10px',
+                      padding: '6px 9px',
                       minHeight: 34,
-                      fontSize: 12,
+                      fontSize: 11.5,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
                       color: myUb.isFavorite ? 'var(--accent-terracotta)' : undefined,
                       borderColor: myUb.isFavorite ? 'var(--accent-terracotta)' : undefined,
                     }}
                     onClick={() => handlePatchAndRefresh({ isFavorite: !myUb.isFavorite })}
                   >
-                    <Heart size={14} fill={myUb.isFavorite ? 'currentColor' : 'none'} />
+                    <Heart size={13} fill={myUb.isFavorite ? 'currentColor' : 'none'} />
                     {myUb.isFavorite ? 'Favorito' : 'Favoritar'}
                   </button>
                   <button
                     type="button"
                     className="btn-primary"
-                    style={{ padding: '6px 12px', minHeight: 34, fontSize: 12 }}
+                    style={{
+                      padding: '6px 10px',
+                      minHeight: 34,
+                      fontSize: 11.5,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
                     onClick={() => onCreateCard(myUb)}
                   >
-                    <Share2 size={14} /> Card
+                    <Share2 size={13} /> Card
                   </button>
                   <button
                     type="button"
                     className="btn-secondary"
-                    style={{ padding: '6px 10px', minHeight: 34, fontSize: 12 }}
+                    style={{
+                      padding: '6px 9px',
+                      minHeight: 34,
+                      fontSize: 11.5,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
                     onClick={() => onOpenTimer(myUb)}
                   >
-                    <Timer size={14} color="var(--accent-amber)" /> Abajur
+                    <Timer size={13} color="var(--accent-amber)" /> Abajur
                   </button>
                   <button
                     type="button"
                     className="btn-secondary"
-                    style={{ padding: '6px 10px', minHeight: 34, fontSize: 12, color: 'var(--accent-iris)' }}
+                    style={{
+                      padding: '6px 9px',
+                      minHeight: 34,
+                      fontSize: 11.5,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      color: 'var(--accent-iris)',
+                    }}
                     onClick={() => onStartBuddyRead(book.id)}
                   >
-                    <HeartHandshake size={14} /> A Dois
+                    <HeartHandshake size={13} /> A Dois
                   </button>
                   <button
                     type="button"
                     className="icon-btn"
-                    style={{ width: 34, height: 34 }}
+                    style={{ width: 34, height: 34, flexShrink: 0 }}
                     onClick={() => setShowCustomize((v) => !v)}
                     title="Personalizar lombada e capa"
                   >
@@ -653,10 +688,19 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
 
                   {/* Rating distribution histogram */}
                   <div className="surface-card" style={{ padding: 13, background: 'var(--bg-elevated)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 6,
+                        flexWrap: 'wrap',
+                        marginBottom: 8,
+                      }}
+                    >
                       <span style={{ fontSize: 12, fontWeight: 700 }}>Avaliações da comunidade</span>
-                      <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                        {details.ratingsCount} nota(s) · {details.readingNowCount} lendo agora
+                      <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                        {details.ratingsCount} {details.ratingsCount === 1 ? 'nota' : 'notas'} · {details.readingNowCount} lendo agora
                       </span>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -697,6 +741,7 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                       <div className="chip-row" style={{ gap: 10 }}>
                         {details.seriesBooks.map((sb) => {
                           const isCurrent = sb.id === book.id;
+                          const sbCover = !failedSeriesIds[sb.id] ? getCoverProxyUrl(sb.coverUrl) : undefined;
                           return (
                             <button
                               key={sb.id}
@@ -704,19 +749,53 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                               disabled={isCurrent}
                               onClick={() => onSelectOtherBook?.(sb.id)}
                               className={`series-mini-card ${isCurrent ? 'current' : ''}`}
+                              style={{ padding: 6 }}
                             >
                               <div
                                 style={{
-                                  width: 56,
-                                  height: 82,
+                                  width: 58,
+                                  height: 84,
                                   borderRadius: 7,
-                                  background: sb.coverUrl
-                                    ? `url("${getCoverProxyUrl(sb.coverUrl)}") center/cover`
-                                    : sb.spineColor,
-                                  marginBottom: 4,
+                                  background: `linear-gradient(155deg, ${sb.spineColor} 0%, rgba(16,13,22,0.82) 100%)`,
+                                  marginBottom: 5,
                                   position: 'relative',
+                                  overflow: 'hidden',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  padding: sbCover ? 0 : 6,
                                 }}
                               >
+                                {sbCover ? (
+                                  <img
+                                    src={sbCover}
+                                    alt={sb.title}
+                                    loading="lazy"
+                                    onError={() =>
+                                      setFailedSeriesIds((prev) =>
+                                        prev[sb.id] ? prev : { ...prev, [sb.id]: true },
+                                      )
+                                    }
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                  />
+                                ) : (
+                                  <span
+                                    className="serif"
+                                    style={{
+                                      fontSize: 9.5,
+                                      lineHeight: 1.15,
+                                      fontWeight: 600,
+                                      color: '#FAF5EE',
+                                      textAlign: 'center',
+                                      display: '-webkit-box',
+                                      WebkitLineClamp: 3,
+                                      WebkitBoxOrient: 'vertical',
+                                      overflow: 'hidden',
+                                    }}
+                                  >
+                                    {sb.title}
+                                  </span>
+                                )}
                                 {sb.seriesOrder !== undefined && (
                                   <span className="series-order-badge mono">#{sb.seriesOrder}</span>
                                 )}
@@ -724,7 +803,7 @@ export const BookProfileSheet: React.FC<BookProfileSheetProps> = ({
                               <div style={{ fontSize: 10.5, fontWeight: 600, maxWidth: 64, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {sb.title}
                               </div>
-                              <div style={{ fontSize: 9.5, color: sb.myStatus === 'read' ? 'var(--accent-sage)' : 'var(--text-muted)' }}>
+                              <div style={{ fontSize: 9.5, marginTop: 1, color: sb.myStatus === 'read' ? 'var(--accent-sage)' : 'var(--text-muted)' }}>
                                 {sb.myStatus === 'read' ? '✓ Lido' : sb.myStatus === 'reading' ? 'Lendo' : isCurrent ? 'Atual' : 'Ver'}
                               </div>
                             </button>
