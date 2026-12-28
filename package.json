@@ -1,7 +1,7 @@
 {
   "name": "mariposa",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0-beta.1",
   "description": "Mariposa — Aplicativo brasileiro de leituras, estante virtual com lombadas 3D e cards compartilháveis.",
   "workspaces": [
     "packages/*",

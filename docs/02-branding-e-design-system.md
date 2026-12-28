@@ -99,23 +99,21 @@ Escala base mobile:
 
 ## 5. Diretrizes Mobile-First (cara de app real)
 
-- **Zona do polegar:** ações primárias (check-in, abas, criar card) concentradas na metade inferior da tela.
-- **Bottom Tab Bar:** 4 abas principais (**Início**, **Estante**, **Importar**, **Marca**) + botão central de destaque (**Card**) para acesso instantâneo ao estúdio de compartilhamento.
-- **Bottom Sheets em vez de modais desktop:** detalhes de livro e ajustes sobem da base com *drag handle* e fecham facilmente com toque fora.
+- **Zona do polegar:** ações primárias (check-in, abas, busca e criação de card) concentradas na metade inferior da tela.
+- **Bottom Tab Bar:** 4 abas principais (**Início**, **Feed**, **Estante**, **Mais**) + botão central de destaque (**Explorar** com busca ao vivo e scanner ISBN).
+- **Bottom Sheets em vez de modais desktop:** ficha completa do livro, editor de prateleiras e ajustes sobem da base com *drag handle* e fecham com toque fora.
 - **Áreas de toque:** mínimo de `44×44px` em botões, ícones de tema e controles de paginação.
-- **Safe areas:** respeito a `env(safe-area-inset-top)` e `env(safe-area-inset-bottom)` para uso em modo PWA instalado no iPhone/Android.
-- **Frame de visualização no desktop:** quando aberto em monitor largo, o app mantém proporção mobile (`412px`) em destaque central, podendo ser expandido pelo usuário.
+- **Safe areas:** respeito a `env(safe-area-inset-top)` e `env(safe-area-inset-bottom)` para uso em modo PWA instalado no iPhone/Android (`apple-mobile-web-app-capable`).
 
 ---
 
 ## 6. Componentes Assinatura
 
-### A. Estante Virtual com Lombadas 3D (`Bookshelf3D`)
-- Cada livro é exibido em pé sobre uma ripa de madeira com borda iluminada e sombra projetada.
-- **Largura proporcional ao número de páginas** (aprox. `28px` para livros curtos até `54px` para calhamaços de 700+ páginas).
-- **Variação sutil de altura** (`158px–188px`) derivada de hash determinístico do livro, evitando aspecto robótico.
-- **Título vertical** (`writing-mode: vertical-rl`, rotacionado 180°) + sobrenome do autor + detalhes discretos de encadernação (faixas, foil dourado sutil, brilho de favorito).
-- **Toque/hover:** o livro se destaca verticalmente e inclina suavemente, convidando o usuário a "puxá-lo da estante" para abrir o Bottom Sheet.
+### A. Estante Virtual com Lombadas 3D & Capas Reais (`Bookshelf3D`)
+- Cada livro é exibido em pé sobre uma ripa de madeira (*Nogueira*, *Carvalho* ou *Espresso*) com borda iluminada e sombra projetada.
+- **Capas reais na lombada:** quando há `coverUrl` validada no catálogo, a lombada aplica a arte real com scrim para legibilidade e miniatura da capa na base.
+- **Largura proporcional ao número de páginas** (aprox. `28px` para livros curtos até `54px` para calhamaços de 700+ páginas) e variação sutil de altura (`158px–188px`).
+- **Andares customizáveis:** visualização empilhada combinando prateleiras padrão e prateleiras criadas livremente pelo usuário (públicas ou privadas, com ordenação de livros e andares).
 - **Alternância instantânea** para grade de capas quando o usuário prefere ver a arte frontal.
 
 ### B. Estúdio de Cards Compartilháveis (`ShareCardStudio`)
@@ -125,3 +123,12 @@ Escala base mobile:
   - **Feed (4:5 — 1080×1350)** para Instagram Feed.
   - **X / Twitter (16:9 — 1200×675)** para postagens rápidas e threads.
 - Três temas de card: **Meia-Noite** (clássico Mariposa), **Papel Editorial** (minimalista creme) e **Cor do Livro** (usa a cor da lombada/capa).
+
+---
+
+## 7. Iconografia Autoral (`Mariposa Ink & Brass`)
+
+- **Substituição completa de ícones genéricos:** o app não depende de `lucide-react`; todos os **61 ícones SVG** são próprios e vivem em [`apps/web/src/components/icons/`](../apps/web/src/components/icons/).
+- **Linguagem duotone editorial:** traço `1.65` com cantos arredondados (`round`) combinado com uma camada tonal translúcida (`fillOpacity` de `0.15` no repouso e `0.28` no estado `active`), preservando preenchimento sólido em estados marcados (estrelas avaliadas e coração curtido).
+- **Metáforas literárias:** nicho de leitura (`Home`), gota de abajur (`Flame`), estante com livro inclinado (`Library`), lupa de latão (`Search`), ampulheta (`Timer`), aspas serifadas (`Quote`), selo de cera (`AlertTriangle` para spoilers), olho com cílios (`Eye`), pena/tinteiro (`Pencil`), cartão story (`Share2`), e-reader (`Tablet`) e lua com estrela (`Moon`).
+- **Vitrine de referência:** acessível via `?dev=brand` na aba de sistema de marca (`MARIPOSA_ICON_SHOWCASE`).

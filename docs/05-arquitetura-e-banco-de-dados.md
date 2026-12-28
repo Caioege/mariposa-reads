@@ -12,9 +12,9 @@ mariposa/
 │   ├── design-tokens/         # Cores (dark/light), tipografia, espaçamento, cálculo de lombadas
 │   └── shared/                # Tipos TypeScript, regras de negócio, parser CSV, dados mock
 └── apps/
-    ├── api/                   # Backend Node.js + Fastify + Prisma ORM (MySQL 8.0)
-    ├── web/                   # React 19 + Vite + PWA mobile-first (protótipo & Fase 1)
-    └── mobile/                # (Fase 3) React Native / Expo reaproveitando packages/*
+    ├── api/                   # Backend Node.js + Fastify 5 + Prisma ORM (MySQL 8.0) + SPA serving
+    ├── web/                   # React 19 + Vite + PWA mobile-first + ícones autorais
+    └── mobile/                # React Native / Expo (SDK 52) reaproveitando packages/*
 ```
 
 **O que é reaproveitado 100% entre Web e React Native:**
@@ -28,12 +28,13 @@ mariposa/
 
 | Camada | Escolha | Motivo |
 | --- | --- | --- |
-| **Frontend Web (agora)** | React 19 + TypeScript + Vite + PWA | Leve, rápido, instalável na tela inicial do celular (`manifest.webmanifest`), ótimo hot-reload. |
-| **App Nativo (futuro)** | Expo (React Native) | Reaproveita React/TS, `packages/*`, acesso fácil a câmera (ISBN), widgets e push notifications. |
-| **Backend (Fase 1)** | Node.js + Fastify + Zod + Prisma ORM | Rápido, tipagem ponta a ponta, fácil de rodar local ou em containers pequenos gratuitos. |
-| **Banco de Dados** | **MySQL 8.0** (já instalado localmente como `MySQL80`) | Relacional sólido, ótimo suporte a índices, JSON nativo para metadados flexíveis e fácil migração para cloud gratuita. |
-| **Exportação de Cards** | HTML5 Canvas (Web) / `react-native-view-shot` ou Skia (Mobile) | Geração local em alta resolução sem erro de CORS nem custo de servidor. |
-| **APIs de Livros** | BrasilAPI ISBN → Google Books → Open Library | Cobertura brasileira gratuita com cache persistido no MySQL. |
+| **Frontend Web** | React 19 + TypeScript + Vite + PWA | Leve, rápido, instalável na tela inicial do celular (`manifest.webmanifest`), 61 ícones SVG autorais. |
+| **App Nativo** | Expo (React Native, SDK 52) | Reaproveita React/TS, `packages/*`, scanner nativo de câmera (ISBN) e estante de lombadas. |
+| **Backend & Produção** | Node.js + Fastify 5 + Zod + Prisma ORM | API REST tipada com autenticação Bearer (`scrypt` + HMAC), isolamento por usuário e entrega unificada de `apps/web/dist`. |
+| **Banco de Dados** | **MySQL 8.0** | Relacional sólido com índices, JSON para metadados flexíveis e migração direta para cloud (Railway / TiDB / Aiven). |
+| **Cache de Capas** | L1 LRU em RAM + L2 disco (`apps/api/.cache/covers/`) | Proxy CORS-safe com `ETag`/`304`, header `X-Mariposa-Cache` e filtro contra GIFs transparentes (`< 1KB`). |
+| **Exportação de Cards** | HTML5 Canvas (Web) | Geração local de PNGs em alta resolução (Story, Feed, X e Retrospectiva) sem CORS nem custo de servidor. |
+| **APIs de Livros** | BrasilAPI ISBN → Google Books → Open Library | Cobertura brasileira gratuita com persistência automática das consultas no MySQL. |
 
 ---
 
@@ -50,6 +51,9 @@ erDiagram
     User ||--o{ BuddyReadMember : "participa"
     User ||--o{ ImportJob : "executa"
     User ||--o{ ExternalConnection : "conecta"
+    User ||--o{ AuthAccount : "OAuth Google/Apple"
+    User ||--o{ FeedLike : "curte"
+    User ||--o{ FeedComment : "comenta"
 
     Book ||--o{ UserBook : "referenciado em"
     Book ||--o{ BuddyRead : "lido junto"
@@ -64,7 +68,9 @@ erDiagram
 
 Principais decisões de modelagem:
 - **`Book` separado de `UserBook`:** metadados do livro (título, autor, ISBN, páginas, capa, cor padrão da lombada) ficam compartilhados no catálogo, evitando duplicidade entre você e sua esposa.
-- **`UserBook` guarda a experiência pessoal:** status (`WANT_TO_READ`, `READING`, `READ`, `DNF`), formato (`PHYSICAL`, `EBOOK`, `AUDIOBOOK`), progresso (`currentPage`, `progressPct`), avaliação decimal `rating` (`0.5` a `5.0`), `readCount`, `isFavorite`, `favoriteRank` (Top 4!), e customização visual da lombada (`spineColor`, `spineAccent`).
+- **`UserBook` guarda a experiência pessoal:** status (`WANT_TO_READ`, `READING`, `READ`, `DNF`), formato (`PHYSICAL`, `EBOOK`, `AUDIOBOOK`), progresso (`currentPage`, `progressPct`), avaliação decimal `rating` (`0.5` a `5.0`), `readCount`, `isFavorite`, `favoriteRank` (Top 4!), `reviewHasSpoiler` e customização visual da lombada (`spineColor`, `spineAccent`).
+- **`AuthAccount`:** vincula identidades externas **Google** e **Sign in with Apple (iOS)** com validação RS256 JWKS.
+- **`FeedLike` e `FeedComment`:** suporte a curtidas e comentários (com flag `hasSpoiler`) sobre resenhas, sessões de leitura e citações.
 - **`ReadingNote.spoilerPage`:** permite ocultar notas até que o leitor parceiro chegue naquela página no **Modo Casal**.
 - **`Shelf` + `ShelfItem`:** prateleiras ordenáveis (`sortOrder`) com suporte a prateleiras padrão e customizadas ou compartilhadas.
 - **`ImportJob`:** trilha de auditoria para importações (status, resumo de novos/atualizados/falhas, origem).
@@ -72,7 +78,17 @@ Principais decisões de modelagem:
 
 ---
 
-## 4. Como conectar no seu MySQL 8.0 local (Fase 1)
+## 4. Segurança, Isolamento & Deploy Unificado (`v1.0.0-beta`)
+
+- **Autenticação obrigatória (`apps/api/src/lib/requestAuth.ts`):** todas as rotas privadas (`library`, `shelves`, `stats`, `feed`, `users`, `imports`, `books/hydrate-covers`) validam o header `Authorization: Bearer <token>` (HMAC SHA-256).
+- **Isolamento multi-usuário:** os repositórios verificam propriedade (`ownerUserId`) em atualizações e exclusões de livros, notas e prateleiras; editar o perfil de outro usuário retorna `403`.
+- **Servidor único de produção (`apps/api/src/server.ts`):** quando `apps/web/dist` existe e `SERVE_WEB !== 'false'`, a API Fastify entrega automaticamente o PWA estático com proteção contra path traversal e SPA fallback.
+
+> Passo a passo completo de publicação (Cloudflare Tunnel ou Railway/Render) em [06-deploy-beta-fechado.md](06-deploy-beta-fechado.md).
+
+---
+
+## 5. Como conectar no seu MySQL 8.0 local
 
 Na sua máquina o serviço **`MySQL80`** já está instalado e rodando. Quando for iniciar o backend:
 
@@ -93,10 +109,6 @@ Na sua máquina o serviço **`MySQL80`** já está instalado e rodando. Quando f
 
 ---
 
-## 5. Opções Gratuitas de Hospedagem (quando quiser acessar de fora de casa)
+## 6. Opções de Hospedagem para Teste Fechado
 
-1. **Uso pessoal/casal em casa:** rodar a API no próprio PC + MySQL local e acessar pelo celular na mesma rede Wi-Fi ou via **Tailscale** (gratuito, seguro, zero exposição pública).
-2. **Nuvem gratuita (para compartilhar perfil e usar fora):**
-   - Frontend (`apps/web`): **Vercel** ou **Cloudflare Pages** (grátis, SSL automático).
-   - API (`apps/api`): **Render**, **Fly.io** ou **Koyeb** (tiers gratuitos/baixo custo).
-   - MySQL gerenciado gratuito: **TiDB Cloud Serverless** ou **Aiven MySQL** (compatíveis com Prisma `provider = "mysql"`).
+Consulte o guia dedicado em [06-deploy-beta-fechado.md](06-deploy-beta-fechado.md) para publicar hoje com link HTTPS ou subir 24/7 na nuvem.

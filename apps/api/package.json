@@ -1,6 +1,6 @@
 {
   "name": "@mariposa/api",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "type": "module",
   "description": "Backend REST do Mariposa (Fastify + Prisma + MySQL 8.0 + BrasilAPI/Google Books/Open Library).",
